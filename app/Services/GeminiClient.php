@@ -203,6 +203,9 @@ class GeminiClient
             ->post($endpoint, $payload);
 
         if ($response->failed()) {
+            if ($response->status() === 429) {
+                throw new RuntimeException('Gemini API rate limit reached (HTTP 429). Please wait a moment and retry — previously processed sources remain cached.');
+            }
             $message = $response->json('error.message') ?? $response->body();
             throw new RuntimeException("Gemini API request failed ({$response->status()}): {$message}");
         }

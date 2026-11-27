@@ -18,6 +18,9 @@ class Fact extends Model
         'field',
         'value',
         'normalized_value',
+        'evidence',
+        'metadata_json',
+        'source_updated_at',
         'confidence',
         'status',
     ];
@@ -26,6 +29,8 @@ class Fact extends Model
     {
         return [
             'confidence' => 'float',
+            'metadata_json' => 'array',
+            'source_updated_at' => 'datetime',
         ];
     }
 

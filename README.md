@@ -1,66 +1,148 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# AI Builds My Website (`ai-website-builder`)
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+A facts-first AI website builder built with **Laravel 11**, **MySQL**, **Blade**, **Tailwind CSS**, **Alpine.js**, **Vite**, and the **Google Gemini API** using the **Fresh Minimal** design theme.
 
-## About Laravel
+**Golden Rule:** Never invent facts. Every business detail, price, phone number, address, and quote is tracked to its source, conflicts are resolved by the owner with deterministic evidence scoring, and every generated or manually edited sentence is verified by a deterministic PHP `FactChecker` (**Trust Receipts**).
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+---
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Architecture Overview
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+| Layer | Responsibility | Key Files |
+| :--- | :--- | :--- |
+| **Intake & Sources** | Upload PDFs/images (max 10 MB), collect links/notes, dispatch database queue jobs, poll live status every 2s | `ProjectIntakeController`, `SourceController`, `ReadSourceJob`, `app/Services/SourceReader/*` |
+| **Fact Extraction & Caching** | Extract facts + verbatim evidence + menu items via Gemini and cache responses per source in `sources.ai_response_json` | `GeminiClient`, `FactExtractor`, `PdfImageReader`, `WebsiteReader`, `SocialReader`, `SearchReader` |
+| **Conflict Resolution & Live Fact Debate** | Normalize phones (E.164 via `libphonenumber-for-php`), addresses, URLs; compute advisory 0–100 deterministic evidence scores; resolve via choose/both/custom; preserve rejected values in `fact_audit` | `ConflictDetector`, `ReviewController`, `FactAudit` |
+| **AI Generation** | Single structured JSON generation from confirmed facts + confirmed menu items only; omits sections lacking data; retries once on invalid JSON | `SiteGenerator`, `GenerateSiteJob`, `GenerationController` |
+| **Trust Receipts & Visual Editor** | Deterministic PHP `FactChecker` flags unsupported numerical/date/phone/price claims; three-pane editor with section visibility, desktop/mobile iframe preview, per-section AI regeneration, `I confirm this` / `Remove`, and `Facts Used` panel | `FactChecker`, `EditorController`, `resources/views/projects/editor.blade.php` |
+| **Publishing & Light Launch Kit** | Public Fresh Minimal site at `/s/{slug}`, isolated public media route, QR code SVG (`simple-qrcode`), copyable WhatsApp message, and Print-to-PDF launch poster | `PublishController`, `LaunchKit`, `resources/views/sites/show.blade.php`, `published.blade.php`, `poster.blade.php` |
 
-## Learning Laravel
+---
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+## Requirements
 
-You may also try the [Laravel Bootcamp](https://bootcamp.laravel.com), where you will be guided through building a modern Laravel application from scratch.
+- PHP **8.2+** (tested on PHP 8.3 with `curl`, `fileinfo`, `gd`, `intl`, `mbstring`, `openssl`, `pdo_mysql`, `zip`)
+- Composer **2.x**
+- MySQL **8.0+**
+- Node.js **20+** & npm
+- A Google **Gemini API key**
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+---
 
-## Laravel Sponsors
+## Local Setup
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+1. **Install PHP & JS dependencies**
+   ```bash
+   composer install --no-security-blocking
+   npm install
+   ```
+   *(Note: `--no-security-blocking` allows Composer 2.11+ to install `laravel/framework:^11.0` cleanly. Windows builds also include a `@rollup/wasm-node` override in `package.json` so Vite builds cleanly under Windows Application Control.)*
 
-### Premium Partners
+2. **Configure environment**
+   ```bash
+   cp .env.example .env
+   php artisan key:generate
+   ```
+   Edit `.env` and set your MySQL credentials and Gemini API key:
+   - `DB_DATABASE=ai_website_builder`
+   - `DB_USERNAME=root`
+   - `DB_PASSWORD=...`
+   - `GEMINI_API_KEY=your_key_here`
+   - `QUEUE_CONNECTION=database`
 
-- **[Vehikl](https://vehikl.com/)**
-- **[Tighten Co.](https://tighten.co)**
-- **[WebReinvent](https://webreinvent.com/)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel/)**
-- **[Cyber-Duck](https://cyber-duck.co.uk)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Jump24](https://jump24.co.uk)**
-- **[Redberry](https://redberry.international/laravel/)**
-- **[Active Logic](https://activelogic.com)**
-- **[byte5](https://byte5.de)**
-- **[OP.GG](https://op.gg)**
+3. **Create the MySQL database & run migrations**
+   ```sql
+   CREATE DATABASE ai_website_builder CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+   ```
+   ```bash
+   php artisan migrate
+   ```
 
-## Contributing
+4. **Verify Gemini connectivity (optional)**
+   ```bash
+   php artisan gemini:test
+   ```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+5. **Build frontend assets**
+   ```bash
+   npm run build
+   ```
 
-## Code of Conduct
+6. **Run the application & database queue worker (two terminals)**
+   ```bash
+   php artisan serve
+   ```
+   ```bash
+   php artisan queue:work --sleep=1 --tries=2
+   ```
+   Open [http://127.0.0.1:8000](http://127.0.0.1:8000).
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+---
 
-## Security Vulnerabilities
+## How to Get a Gemini API Key
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+1. Sign in to [Google AI Studio](https://aistudio.google.com/).
+2. Click **Create API key** and copy the key.
+3. Paste it into `.env` as `GEMINI_API_KEY=...` (never commit `.env`).
+4. Restart `php artisan queue:work` if the worker was already running.
 
-## License
+---
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+## Running Tests
+
+```bash
+php artisan test
+```
+
+All tests use `DatabaseTransactions` against the configured database and fake external HTTP calls with `Http::fake()` and `GuzzleHttp\Handler\MockHandler`.
+
+---
+
+## Deployment Guide (Railway / Render)
+
+1. Provision a managed **MySQL** database and note the connection credentials (`DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`).
+2. Configure environment variables on your host:
+   - `APP_ENV=production`
+   - `APP_DEBUG=false`
+   - `APP_KEY` (generated via `php artisan key:generate --show`)
+   - `APP_URL=https://your-app-domain`
+   - `DB_CONNECTION=mysql` + MySQL credentials
+   - `QUEUE_CONNECTION=database`
+   - `GEMINI_API_KEY` and `GEMINI_MODEL=gemini-2.5-flash`
+3. Build step:
+   ```bash
+   composer install --no-dev --optimize-autoloader --no-security-blocking
+   npm ci && npm run build
+   ```
+4. Release / startup step:
+   ```bash
+   php artisan migrate --force
+   php artisan config:cache
+   php artisan route:cache
+   php artisan view:cache
+   ```
+5. Start both the web process and queue worker (`Procfile` included):
+   - **Web:** `php artisan serve --host=0.0.0.0 --port=$PORT`
+   - **Worker:** `php artisan queue:work --sleep=3 --tries=2 --max-time=3600`
+
+---
+
+## 5-Minute Demo Video Script
+
+- **0:00 – 0:30 · Problem & Golden Rule**
+  - Explain how typical AI website builders hallucinate fake phone numbers, prices, and reviews.
+  - Show the Fresh Minimal intake screen and explain the Golden Rule: *every sentence traces back to a confirmed fact*.
+- **0:30 – 2:00 · Business A (Clean Case)**
+  - Enter a real local business (name, city, website URL, and upload a phone photo of a menu/price list).
+  - Show live 2-second source polling completing via the database queue.
+  - On **Review**, show the menu photo side-by-side with extracted rows, confirm the verified items, leave any low-confidence row unticked, and click **Generate website**.
+  - Briefly open the Editor, click **Publish website**, open `/s/{slug}`, and show the Launch Kit QR code & WhatsApp share text.
+- **2:00 – 4:00 · Business B (Messy Edge-Case Showcase)**
+  - Enter a business with a common name, an Instagram link, and conflicting documents/notes with two different phone numbers.
+  - Show Instagram gracefully marked **Blocked** with the inline **Paste fallback** box (no fake scraping).
+  - On **Review**, pick the right listing in **Which business is yours?**, then inspect the **Live Fact Debate** card showing corroboration, freshness, evidence quotes, and the advisory deterministic score — pick a phone (or keep both) and show rejected values preserved in **Audit history**.
+- **4:00 – 4:40 · Trust Receipts & Per-Section Regeneration**
+  - In the Editor, toggle **Trust View ON** to show Green (verified) and Amber (wording) sentences with source hover tooltips.
+  - Manually type a fake price (e.g. `₹9,999`) and save — show it immediately turn **Red (Unsupported)** and drop the Trust Score. Click **I confirm this** or **Remove**, then regenerate one section with a custom instruction (e.g. `"Make it warmer"`) and open the live `/s/{slug}` URL.
+- **4:40 – 5:00 · MySQL Tables & DECISIONS.md**
+  - Briefly show the 8 MySQL tables (`projects`, `sources`, `facts`, `candidates`, `menu_items`, `sites`, `sections`, `fact_audit`) and highlight key architectural choices in `DECISIONS.md`.

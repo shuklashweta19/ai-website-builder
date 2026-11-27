@@ -28,6 +28,11 @@ class MenuItem extends Model
         ];
     }
 
+    public function scopeConfirmed($query)
+    {
+        return $query->where('confirmed', true);
+    }
+
     public function project(): BelongsTo
     {
         return $this->belongsTo(Project::class);

@@ -13,6 +13,8 @@ class FactAudit extends Model
 
     protected $fillable = [
         'fact_id',
+        'site_id',
+        'section_id',
         'action',
         'old_value',
         'new_value',
@@ -30,5 +32,15 @@ class FactAudit extends Model
     public function fact(): BelongsTo
     {
         return $this->belongsTo(Fact::class);
+    }
+
+    public function site(): BelongsTo
+    {
+        return $this->belongsTo(Site::class);
+    }
+
+    public function section(): BelongsTo
+    {
+        return $this->belongsTo(Section::class);
     }
 }
