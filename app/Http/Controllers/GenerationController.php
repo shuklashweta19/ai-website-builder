@@ -28,6 +28,10 @@ class GenerationController extends Controller
         DB::transaction(function () use ($project): void {
             $unverified = $project->facts()->where('status', 'unverified')->get();
             foreach ($unverified as $fact) {
+                // Never auto-use facts flagged with "evidence not found in source".
+                if (($fact->metadata_json['flag'] ?? null) === 'evidence not found in source') {
+                    continue;
+                }
                 $fact->update(['status' => 'confirmed']);
                 FactAudit::create([
                     'fact_id' => $fact->id,

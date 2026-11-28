@@ -72,7 +72,7 @@ class PublishController extends Controller
                 ->with('status', 'Publish your website from the editor first.');
         }
 
-        $publicUrl = route('sites.show', $site->slug);
+        $publicUrl = $launchKit->publicUrl($site);
         $whatsAppMessage = $launchKit->whatsAppMessage($project, $site, $publicUrl);
         $summary = $factChecker->summarizeSite($site);
 
@@ -96,7 +96,7 @@ class PublishController extends Controller
             abort(404);
         }
 
-        $publicUrl = route('sites.show', $site->slug);
+        $publicUrl = $launchKit->publicUrl($site);
         $svg = $launchKit->qrSvg($publicUrl, 400);
 
         return response($svg, 200, [
@@ -117,7 +117,7 @@ class PublishController extends Controller
             return redirect()->route('projects.editor', $project->token);
         }
 
-        $publicUrl = route('sites.show', $site->slug);
+        $publicUrl = $launchKit->publicUrl($site);
 
         return view('projects.poster', [
             'project' => $project,

@@ -3,6 +3,9 @@
         x-data="{
             payload: @js($initialPayload),
             pollTimer: null,
+            cooldownTimer: null,
+            nowMs: Date.now(),
+            cooldownUntilById: {},
             isPolling: false,
             copiedTokenUrl: false,
             pasteTextById: {},
@@ -11,9 +14,32 @@
             statusUrl: @js(route('projects.sources.status', $project->token)),
             csrfToken: document.querySelector('meta[name=csrf-token]').getAttribute('content'),
             init() {
+                this.syncCooldowns();
+                this.startCooldownTicker();
                 if (!this.payload.all_done) {
                     this.startPolling();
                 }
+            },
+            syncCooldowns() {
+                const now = Date.now();
+                for (const src of (this.payload.sources || [])) {
+                    if (src.status === 'failed' && src.retry_cooldown_seconds > 0 && !this.cooldownUntilById[src.id]) {
+                        this.cooldownUntilById[src.id] = now + (src.retry_cooldown_seconds * 1000);
+                    } else if (src.status !== 'failed') {
+                        delete this.cooldownUntilById[src.id];
+                    }
+                }
+            },
+            cooldownRemaining(sourceId) {
+                const until = this.cooldownUntilById[sourceId];
+                if (!until) return 0;
+                return Math.max(0, Math.ceil((until - this.nowMs) / 1000));
+            },
+            startCooldownTicker() {
+                if (this.cooldownTimer) return;
+                this.cooldownTimer = setInterval(() => {
+                    this.nowMs = Date.now();
+                }, 1000);
             },
             startPolling() {
                 if (this.pollTimer) return;
@@ -34,6 +60,7 @@
                     });
                     if (!res.ok) return;
                     this.payload = await res.json();
+                    this.syncCooldowns();
                     if (this.payload.all_done) {
                         this.stopPolling();
                     }
@@ -44,6 +71,7 @@
             async retrySource(sourceId) {
                 this.busyById[sourceId] = true;
                 this.errorById[sourceId] = '';
+                this.cooldownUntilById[sourceId] = Date.now() + 5000;
                 try {
                     const res = await fetch(`/p/${this.payload.project.token}/sources/${sourceId}/retry`, {
                         method: 'POST',
@@ -54,6 +82,7 @@
                     });
                     if (res.ok) {
                         this.payload = await res.json();
+                        this.syncCooldowns();
                         if (!this.payload.all_done) this.startPolling();
                     }
                 } finally {
@@ -202,16 +231,26 @@
                             </template>
 
                             <template x-if="source.status === 'ok'">
-                                <p class="text-xs font-medium text-fm-muted">
-                                    Extracted
-                                    <span class="font-bold text-fm-text" x-text="source.facts_count"></span> facts
-                                    <span x-show="source.menu_items_count > 0"> · <span class="font-bold text-fm-text" x-text="source.menu_items_count"></span> menu items</span>
-                                    <span x-show="source.candidates_count > 0"> · <span class="font-bold text-fm-text" x-text="source.candidates_count"></span> candidates</span>
-                                </p>
+                                <div class="space-y-0.5">
+                                    <p class="text-xs font-medium text-fm-muted">
+                                        Extracted
+                                        <span class="font-bold text-fm-text" x-text="source.facts_count"></span> facts
+                                        <span x-show="source.menu_items_count > 0"> · <span class="font-bold text-fm-text" x-text="source.menu_items_count"></span> menu items</span>
+                                        <span x-show="source.candidates_count > 0"> · <span class="font-bold text-fm-text" x-text="source.candidates_count"></span> candidates</span>
+                                    </p>
+                                    <template x-if="source.note">
+                                        <p class="text-xs text-fm-muted" x-text="source.note"></p>
+                                    </template>
+                                </div>
                             </template>
 
                             <template x-if="source.error">
-                                <p class="text-xs font-medium text-fm-danger" x-text="source.error"></p>
+                                <div class="space-y-0.5">
+                                    <p class="text-xs font-medium text-fm-danger" x-text="source.error"></p>
+                                    <template x-if="source.error_reason">
+                                        <p class="text-[11px] font-medium text-fm-muted" x-text="source.error_reason"></p>
+                                    </template>
+                                </div>
                             </template>
 
                             <template x-if="source.raw_text_preview">
@@ -219,16 +258,24 @@
                             </template>
                         </div>
 
-                        <div class="flex shrink-0 items-center gap-2">
+                        <div class="flex shrink-0 flex-col items-end gap-1">
                             <template x-if="source.status === 'failed'">
-                                <button
-                                    type="button"
-                                    @click="retrySource(source.id)"
-                                    :disabled="busyById[source.id]"
-                                    class="min-h-[40px] rounded-xl border border-fm-danger/30 bg-white px-3.5 py-2 text-xs font-bold text-fm-danger hover:bg-rose-50 disabled:opacity-50"
-                                >
-                                    Retry
-                                </button>
+                                <div class="flex items-center gap-2">
+                                    <template x-if="cooldownRemaining(source.id) > 0">
+                                        <span
+                                            class="text-[11px] font-medium text-fm-muted"
+                                            x-text="`Cooldown ${cooldownRemaining(source.id)}s`"
+                                        ></span>
+                                    </template>
+                                    <button
+                                        type="button"
+                                        @click="retrySource(source.id)"
+                                        :disabled="busyById[source.id] === true"
+                                        class="min-h-[40px] cursor-pointer rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-rose-700 disabled:cursor-wait disabled:opacity-60"
+                                    >
+                                        <span x-text="busyById[source.id] ? 'Retrying…' : 'Retry'"></span>
+                                    </button>
+                                </div>
                             </template>
                         </div>
                     </div>

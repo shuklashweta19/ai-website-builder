@@ -78,7 +78,35 @@
             @endphp
 
             @if ($section->type === 'hero')
-                @php $bandIndex++; @endphp
+                @php
+                    $bandIndex++;
+                    $normalizeHeroCopy = static function (string $value): string {
+                        $clean = strtolower(trim($value));
+                        $clean = preg_replace('/\s+/', ' ', $clean) ?? $clean;
+
+                        return rtrim($clean, ".!? \t\n\r");
+                    };
+                    $heroHeadline = trim((string) ($content['headline'] ?? $project->business_name));
+                    $heroTagline = trim((string) ($content['tagline'] ?? ''));
+                    $normHeadline = $normalizeHeroCopy($heroHeadline);
+                    $normTagline = $normalizeHeroCopy($heroTagline);
+                    $showHeroTagline = $heroTagline !== '' && $normTagline !== $normHeadline;
+
+                    $seenHeroCopy = array_filter([$normHeadline, $showHeroTagline ? $normTagline : '']);
+                    $heroSentences = [];
+                    foreach ($sentences as $s) {
+                        $text = is_array($s) ? trim((string) ($s['text'] ?? '')) : trim((string) $s);
+                        if ($text === '') {
+                            continue;
+                        }
+                        $normText = $normalizeHeroCopy($text);
+                        if (in_array($normText, $seenHeroCopy, true)) {
+                            continue;
+                        }
+                        $seenHeroCopy[] = $normText;
+                        $heroSentences[] = $s;
+                    }
+                @endphp
                 <section class="relative overflow-hidden py-20 sm:py-24 {{ $hasHeroPhoto ? 'bg-fm-surface' : 'bg-gradient-to-br from-fm-primary-soft/80 via-fm-bg to-fm-accent/25' }}">
                     <div class="mx-auto max-w-6xl px-5 sm:px-8">
                         @if ($hasHeroPhoto)
@@ -88,14 +116,14 @@
                                         <span class="inline-block rounded-full bg-fm-accent/35 px-3.5 py-1 text-xs font-bold text-fm-text">{{ $project->city }}</span>
                                     @endif
                                     <h1 class="font-serif text-4xl font-bold leading-tight text-fm-text sm:text-5xl">
-                                        {{ $content['headline'] ?? $project->business_name }}
+                                        {{ $heroHeadline }}
                                     </h1>
-                                    @if (!empty($content['tagline']))
-                                        <p class="text-lg text-fm-muted">{{ $content['tagline'] }}</p>
+                                    @if ($showHeroTagline)
+                                        <p class="text-lg text-fm-muted">{{ $heroTagline }}</p>
                                     @endif
-                                    @if ($sentences !== [])
+                                    @if ($heroSentences !== [])
                                         <p class="space-x-1 text-base leading-relaxed text-fm-text/90">
-                                            @foreach ($sentences as $s)
+                                            @foreach ($heroSentences as $s)
                                                 <x-site.trust-sentence :sentence="$s" :usableFacts="$usableFacts" :trustMode="$trustMode" />
                                             @endforeach
                                         </p>
@@ -122,14 +150,14 @@
                                     <span class="inline-block rounded-full bg-white/90 px-4 py-1 text-xs font-bold text-fm-primary shadow-sm">{{ $project->city }}</span>
                                 @endif
                                 <h1 class="font-serif text-4xl font-bold leading-tight text-fm-text sm:text-6xl">
-                                    {{ $content['headline'] ?? $project->business_name }}
+                                    {{ $heroHeadline }}
                                 </h1>
-                                @if (!empty($content['tagline']))
-                                    <p class="text-lg text-fm-muted sm:text-xl">{{ $content['tagline'] }}</p>
+                                @if ($showHeroTagline)
+                                    <p class="text-lg text-fm-muted sm:text-xl">{{ $heroTagline }}</p>
                                 @endif
-                                @if ($sentences !== [])
+                                @if ($heroSentences !== [])
                                     <p class="space-x-1 text-base leading-relaxed text-fm-text/90">
-                                        @foreach ($sentences as $s)
+                                        @foreach ($heroSentences as $s)
                                             <x-site.trust-sentence :sentence="$s" :usableFacts="$usableFacts" :trustMode="$trustMode" />
                                         @endforeach
                                     </p>

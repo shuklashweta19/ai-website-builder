@@ -33,6 +33,16 @@ class MenuItem extends Model
         return $query->where('confirmed', true);
     }
 
+    public function hasRealPrice(): bool
+    {
+        $raw = trim((string) $this->price);
+        if ($raw === '' || in_array(strtolower($raw), ['null', 'n/a', 'na', '-', 'none'], true)) {
+            return false;
+        }
+
+        return preg_match('/\d/', $raw) === 1;
+    }
+
     public function project(): BelongsTo
     {
         return $this->belongsTo(Project::class);

@@ -111,6 +111,145 @@ class IntakeAndSourcesTest extends TestCase
             ->assertJsonPath('all_done', true);
     }
 
+    public function test_sources_screen_shows_plain_language_429_error_and_retry_cooldown(): void
+    {
+        $project = Project::create([
+            'business_name' => 'Retry Test Kitchen',
+            'status' => 'review',
+        ]);
+
+        $failed = Source::create([
+            'project_id' => $project->id,
+            'type' => 'search',
+            'label' => 'Google web search',
+            'status' => 'failed',
+            'error' => 'Gemini API rate limit reached (HTTP 429)',
+        ]);
+
+        $this->get(route('projects.sources', $project->token))
+            ->assertOk()
+            ->assertSee('bg-rose-600')
+            ->assertSee('Retry');
+
+        $statusRes = $this->getJson(route('projects.sources.status', $project->token))
+            ->assertOk()
+            ->assertJsonPath('sources.0.id', $failed->id);
+
+        $errorMsg = $statusRes->json('sources.0.error');
+        $this->assertStringContainsString('Per-minute Gemini rate limit reached (HTTP 429)', $errorMsg);
+        $this->assertSame('Reason: Per-minute Gemini rate limit (RPM/TPM).', $statusRes->json('sources.0.error_reason'));
+        $this->assertGreaterThanOrEqual(1, $statusRes->json('sources.0.retry_cooldown_seconds'));
+
+        // Daily quota shows plain message, exact reason, and zero cooldown.
+        $daily = Source::create([
+            'project_id' => $project->id,
+            'type' => 'website',
+            'label' => 'site.in',
+            'status' => 'failed',
+            'error' => 'Daily Gemini quota reached. Try again later or switch model.',
+        ]);
+
+        $this->getJson(route('projects.sources.status', $project->token))
+            ->assertOk()
+            ->assertJsonPath('sources.1.id', $daily->id)
+            ->assertJsonPath('sources.1.error', 'Daily Gemini quota reached. Try again later or switch model.')
+            ->assertJsonPath('sources.1.error_reason', 'Reason: Daily Gemini quota exhausted (not retryable).')
+            ->assertJsonPath('sources.1.retry_cooldown_seconds', 0);
+    }
+
+    public function test_web_search_client_serper_tavily_empty_results_and_disabled_grounding_fallback(): void
+    {
+        $project = Project::create([
+            'business_name' => 'Kaveri Sweets',
+            'city' => 'Pune',
+            'status' => 'reading',
+        ]);
+        $source = Source::create([
+            'project_id' => $project->id,
+            'type' => 'search',
+            'label' => 'Google web search',
+            'status' => 'pending',
+        ]);
+
+        // 1. Default when search API is unconfigured: fails cleanly without touching Gemini grounding.
+        config()->set('services.search.provider', null);
+        config()->set('services.search.api_key', null);
+        config()->set('services.gemini.grounding_fallback', false);
+
+        Http::fake(['*' => Http::response([], 500)]);
+
+        $gemini = new GeminiClient('test-gemini-key', 'gemini-flash-lite-latest');
+        $reader = new SearchReader($gemini, new FactExtractor($gemini));
+        $reader->read($source);
+
+        $source->refresh();
+        $this->assertSame('failed', $source->status);
+        $this->assertStringContainsString('SEARCH_PROVIDER', (string) $source->error);
+        Http::assertNothingSent();
+
+        // 2. Configured Tavily returning 0 results marks source "ok" with 0 candidates and a non-error note.
+        $emptySource = Source::create([
+            'project_id' => $project->id,
+            'type' => 'search',
+            'label' => 'Empty search',
+            'status' => 'pending',
+        ]);
+        config()->set('services.search.provider', 'tavily');
+        config()->set('services.search.api_key', 'tavily-key');
+
+        Http::swap(new \Illuminate\Http\Client\Factory());
+        Http::fake([
+            'https://api.tavily.com/search' => Http::response(['results' => []], 200),
+        ]);
+
+        (new SearchReader($gemini, new FactExtractor($gemini)))->read($emptySource);
+        $emptySource->refresh();
+        $this->assertSame('ok', $emptySource->status);
+        $this->assertNull($emptySource->error);
+        $this->assertSame(0, $emptySource->candidates()->count());
+        $this->assertSame('No matching public listings were found for this search query.', $emptySource->ai_response_json['search_note'] ?? null);
+
+        // 3. Configured Serper passes only search snippets to Gemini::json and saves candidate URLs.
+        $serperSource = Source::create([
+            'project_id' => $project->id,
+            'type' => 'search',
+            'label' => 'Serper search',
+            'status' => 'pending',
+        ]);
+        config()->set('services.search.provider', 'serper');
+        config()->set('services.search.api_key', 'serper-key');
+
+        Http::swap(new \Illuminate\Http\Client\Factory());
+        Http::fake([
+            'https://google.serper.dev/search' => Http::response([
+                'organic' => [
+                    ['title' => 'Kaveri Sweets Pune', 'snippet' => 'JM Road, Pune. Call 020-25551234.', 'link' => 'https://kaverisweets.in'],
+                ],
+            ], 200),
+            'https://generativelanguage.googleapis.com/*' => Http::response([
+                'candidates' => [[
+                    'content' => ['parts' => [[
+                        'text' => json_encode([
+                            'candidates' => [
+                                ['name' => 'Kaveri Sweets Pune', 'address' => 'JM Road, Pune', 'phone' => null, 'url' => 'https://kaverisweets.in'],
+                            ],
+                            'facts' => [],
+                            'menu_items' => [],
+                        ]),
+                    ]]],
+                ]],
+            ], 200),
+        ]);
+
+        (new SearchReader($gemini, new FactExtractor($gemini)))->read($serperSource);
+        $serperSource->refresh();
+        $this->assertSame('ok', $serperSource->status);
+        $candidate = $serperSource->candidates()->firstOrFail();
+        $this->assertSame('Kaveri Sweets Pune', $candidate->name);
+        $this->assertNull($candidate->phone);
+        $this->assertSame('https://kaverisweets.in', $candidate->url);
+    }
+
     public function test_pdf_image_reader_extracts_facts_and_handles_unreadable_files(): void
     {
         Storage::fake('local');

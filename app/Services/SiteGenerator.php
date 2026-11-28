@@ -266,7 +266,7 @@ class SiteGenerator
             $allowed[] = 'services';
         }
 
-        if ($menuItems->contains(fn (MenuItem $m): bool => filled($m->price))) {
+        if ($menuItems->contains(fn (MenuItem $m): bool => $m->hasRealPrice())) {
             $allowed[] = 'pricing';
         }
 
@@ -484,8 +484,8 @@ class SiteGenerator
             ],
             'pricing' => [
                 'heading' => (string) ($raw['heading'] ?? 'Menu & Pricing'),
-                // Strictly bind pricing rows to confirmed MenuItems only.
-                'items' => $menuItems->filter(fn (MenuItem $m): bool => filled($m->price))->map(fn (MenuItem $m): array => [
+                // Strictly bind pricing rows to confirmed MenuItems with a real price only.
+                'items' => $menuItems->filter(fn (MenuItem $m): bool => $m->hasRealPrice())->map(fn (MenuItem $m): array => [
                     'menu_item_id' => $m->id,
                     'name' => $m->name,
                     'price' => $m->price,

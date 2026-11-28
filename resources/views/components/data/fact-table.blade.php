@@ -31,6 +31,11 @@
                                         {{ $fact->metadata_json['role'] }}
                                     </span>
                                 @endif
+                                @if (($fact->metadata_json['flag'] ?? null) === 'evidence not found in source')
+                                    <span class="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">
+                                        evidence not found in source
+                                    </span>
+                                @endif
                             </div>
 
                             @if ($fact->evidence)

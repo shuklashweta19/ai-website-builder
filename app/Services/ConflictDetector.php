@@ -19,6 +19,7 @@ class ConflictDetector
     public const CONFLICT_FIELDS = [
         'business_name',
         'city',
+        'state',
         'phone',
         'whatsapp',
         'email',
@@ -40,6 +41,20 @@ class ConflictDetector
         'whatsapp',
         'hours',
         'email',
+    ];
+
+    /**
+     * Known bare state / UT / country names that must never be stored as full street addresses.
+     *
+     * @var array<int, string>
+     */
+    private const BARE_STATES = [
+        'andhra pradesh', 'arunachal pradesh', 'assam', 'bihar', 'chhattisgarh', 'goa', 'gujarat',
+        'haryana', 'himachal pradesh', 'jharkhand', 'karnataka', 'kerala', 'madhya pradesh',
+        'maharashtra', 'manipur', 'meghalaya', 'mizoram', 'nagaland', 'odisha', 'orissa',
+        'punjab', 'rajasthan', 'sikkim', 'tamil nadu', 'telangana', 'tripura', 'uttar pradesh',
+        'uttarakhand', 'west bengal', 'delhi', 'new delhi', 'chandigarh', 'puducherry',
+        'jammu and kashmir', 'ladakh', 'india',
     ];
 
     /**
@@ -84,6 +99,61 @@ class ConflictDetector
             'placeholder' => '+91 98765 43210',
         ],
     ];
+
+    public static function isBareRegionAddress(string $value, ?string $projectCity = null): bool
+    {
+        $clean = preg_replace('/[^\p{L}\p{N}\s,]/u', ' ', mb_strtolower(trim($value))) ?? '';
+        $clean = preg_replace('/\s+/', ' ', str_replace(',', ' ', $clean)) ?? '';
+        $clean = trim($clean);
+
+        if ($clean === '') {
+            return true;
+        }
+
+        // Any digit (house/plot/floor/pincode) or street-level indicator qualifies as a real address.
+        if (preg_match('/\d/', $clean) === 1) {
+            return false;
+        }
+
+        if (preg_match('/\b(road|rd|street|st|lane|ln|marg|chowk|nagar|colony|park|sector|phase|block|floor|shop|suite|plot|flat|apt|opp|opposite|near|beside|behind|plaza|complex|mall|tower|building|bldg|avenue|ave|drive|dr|cross|circle|square|highway|layout|ext|extension|junction|vihar|puram|enclave|market|bazaar|bazar)\b/i', $clean) === 1) {
+            return false;
+        }
+
+        if (in_array($clean, self::BARE_STATES, true)) {
+            return true;
+        }
+
+        if ($projectCity !== null && $projectCity !== '') {
+            $normCity = trim(mb_strtolower($projectCity));
+            if ($clean === $normCity || str_contains($clean, $normCity)) {
+                $parts = array_values(array_filter(explode(' ', $clean)));
+                $remaining = array_diff($parts, explode(' ', $normCity));
+                $remainingStr = implode(' ', $remaining);
+                if ($remainingStr === '' || in_array($remainingStr, self::BARE_STATES, true)) {
+                    return true;
+                }
+            }
+        }
+
+        $wordCount = count(array_filter(explode(' ', $clean)));
+
+        return $wordCount <= 2;
+    }
+
+    public static function classifyRegionField(string $value, ?string $projectCity = null): string
+    {
+        $clean = preg_replace('/\s+/', ' ', mb_strtolower(trim($value))) ?? '';
+
+        if (in_array($clean, self::BARE_STATES, true)) {
+            return 'state';
+        }
+
+        if ($projectCity !== null && trim(mb_strtolower($projectCity)) === $clean) {
+            return 'city';
+        }
+
+        return 'city';
+    }
 
     public static function normalize(string $field, string $value): string
     {
@@ -173,12 +243,30 @@ class ConflictDetector
                 continue;
             }
 
+            // Exclude bare region-only address facts if any legacy/external rows exist.
+            if ($field === 'address') {
+                $specificAddresses = $fieldFacts->reject(
+                    fn (Fact $f): bool => self::isBareRegionAddress($f->value, $project->city)
+                );
+                if ($specificAddresses->isNotEmpty()) {
+                    $fieldFacts = $specificAddresses;
+                }
+            }
+
             $grouped = $fieldFacts->groupBy(function (Fact $fact) use ($field): string {
                 return $fact->normalized_value ?: self::normalize($field, $fact->value);
             });
 
             if ($grouped->count() <= 1) {
                 continue;
+            }
+
+            // Merge/drop vaguer values when one normalized value fully contains the other.
+            if (! in_array($field, ['phone', 'whatsapp', 'email'], true)) {
+                $grouped = $this->mergeContainedGroups($grouped);
+                if ($grouped->count() <= 1) {
+                    continue;
+                }
             }
 
             // If every fact in this field was explicitly marked resolved via "Keep both", do not block.
@@ -192,11 +280,13 @@ class ConflictDetector
 
             $candidates = [];
             foreach ($grouped as $normalized => $groupFacts) {
-                $debate = $this->scoreCandidate($groupFacts->all());
+                $debate = $this->scoreCandidate($groupFacts->all(), $field, (string) $normalized);
 
                 /** @var Fact $representative */
                 $representative = $groupFacts->sortByDesc(function (Fact $f): float {
-                    return ($f->confidence ?? 0.5) + ($f->evidence ? 0.2 : 0.0);
+                    return ($f->confidence ?? 0.5)
+                        + ($f->evidence ? 0.2 : 0.0)
+                        + (mb_strlen($f->value) * 0.001);
                 })->first();
 
                 $sources = $groupFacts->map(function (Fact $fact): array {
@@ -209,8 +299,10 @@ class ConflictDetector
                         'value' => $fact->value,
                         'evidence' => $fact->evidence ?: $this->fallbackEvidence($fact),
                         'confidence' => $fact->confidence,
-                        'freshness_at' => ($fact->source_updated_at ?? $fact->updated_at)?->toIso8601String(),
-                        'freshness_human' => ($fact->source_updated_at ?? $fact->updated_at)?->diffForHumans() ?? 'Recently',
+                        'freshness_at' => $fact->source_updated_at?->toIso8601String(),
+                        'freshness_human' => $fact->source_updated_at
+                            ? $fact->source_updated_at->diffForHumans()
+                            : 'Freshness: unknown',
                     ];
                 })->values()->all();
 
@@ -247,68 +339,118 @@ class ConflictDetector
     }
 
     /**
+     * If one normalized value fully contains another (e.g. "maharashtra" inside
+     * "123 fc road pune maharashtra"), keep the more specific one and merge the vaguer one.
+     *
+     * @param  \Illuminate\Support\Collection<string, \Illuminate\Support\Collection<int, Fact>>  $grouped
+     * @return \Illuminate\Support\Collection<string, \Illuminate\Support\Collection<int, Fact>>
+     */
+    private function mergeContainedGroups($grouped)
+    {
+        $keys = $grouped->keys()->map(fn ($k) => (string) $k)->all();
+        usort($keys, fn (string $a, string $b): int => mb_strlen($b) <=> mb_strlen($a));
+
+        $merged = [];
+        foreach ($keys as $key) {
+            $group = $grouped->get($key);
+            if (! $group) {
+                continue;
+            }
+
+            $containedIn = null;
+            if (mb_strlen($key) >= 3) {
+                foreach (array_keys($merged) as $longerKey) {
+                    if ($longerKey !== $key && str_contains($longerKey, $key)) {
+                        $containedIn = $longerKey;
+                        break;
+                    }
+                }
+            }
+
+            if ($containedIn !== null) {
+                $merged[$containedIn] = $merged[$containedIn]->merge($group);
+            } else {
+                $merged[$key] = $group;
+            }
+        }
+
+        return collect($merged);
+    }
+
+    /**
      * Deterministic Live Fact Debate score (0-100). Advisory suggestion only.
+     * Freshness is scored ONLY when a real source date exists (never upload/processing time).
      *
      * @param  array<int, Fact>  $facts
      * @return array{total: int, breakdown: array<string, int>, freshest_human: string}
      */
-    private function scoreCandidate(array $facts): array
+    private function scoreCandidate(array $facts, string $field, string $normalizedValue): array
     {
         $distinctSources = collect($facts)
             ->map(fn (Fact $f): string => $f->source_id ? "s:{$f->source_id}" : "u:{$f->id}")
             ->unique()
             ->count();
 
-        $corroboration = min(35, $distinctSources * 18);
+        $corroboration = min(30, $distinctSources * 15);
 
         $authorityWeights = [
-            'user_provided' => 25,
-            'pasted' => 24,
-            'voice' => 23,
-            'website' => 22,
-            'pdf' => 21,
-            'image' => 18,
-            'search' => 16,
-            'social' => 12,
+            'user_provided' => 20,
+            'pasted' => 19,
+            'voice' => 18,
+            'website' => 18,
+            'pdf' => 17,
+            'image' => 15,
+            'search' => 13,
+            'social' => 10,
         ];
 
-        $authority = 12;
-        $hasEvidence = false;
+        $authority = 10;
+        $hasVerifiedEvidence = false;
         $confidenceSum = 0.0;
         $freshest = null;
+        $bestDisplay = '';
 
         foreach ($facts as $fact) {
             $key = $fact->status === 'user_provided' ? 'user_provided' : ($fact->source?->type ?? 'website');
-            $authority = max($authority, $authorityWeights[$key] ?? 14);
+            $authority = max($authority, $authorityWeights[$key] ?? 12);
 
-            if (! empty($fact->evidence) || ! empty($fact->source?->raw_text)) {
-                $hasEvidence = true;
+            $flaggedUnverified = ($fact->metadata_json['flag'] ?? null) === 'evidence not found in source';
+            if (! $flaggedUnverified && (! empty($fact->evidence) || ! empty($fact->source?->raw_text))) {
+                $hasVerifiedEvidence = true;
             }
 
             $confidenceSum += (float) ($fact->confidence ?? 0.75);
 
-            $ts = $fact->source_updated_at ?? $fact->source?->updated_at ?? $fact->updated_at;
+            if (mb_strlen($fact->value) > mb_strlen($bestDisplay)) {
+                $bestDisplay = $fact->value;
+            }
+
+            // Strictly use real source date only (never upload/processing timestamps).
+            $ts = $fact->source_updated_at;
             if ($ts instanceof CarbonInterface && ($freshest === null || $ts->greaterThan($freshest))) {
                 $freshest = $ts;
             }
         }
 
-        $freshness = 8;
+        // Freshness: 0 points + "Freshness: unknown" when no real source date exists.
+        $freshness = 0;
         if ($freshest instanceof CarbonInterface) {
             $days = $freshest->diffInDays(now());
             $freshness = match (true) {
-                $days <= 7 => 20,
                 $days <= 30 => 15,
                 $days <= 180 => 10,
-                default => 6,
+                $days <= 365 => 6,
+                default => 3,
             };
         }
 
         $avgConfidence = count($facts) > 0 ? ($confidenceSum / count($facts)) : 0.75;
-        $evidencePoints = ($hasEvidence ? 10 : 3) + (int) round($avgConfidence * 10);
-        $evidencePoints = min(20, $evidencePoints);
+        $evidencePoints = ($hasVerifiedEvidence ? 8 : 0) + (int) round($avgConfidence * 7);
+        $evidencePoints = min(15, $evidencePoints);
 
-        $total = min(100, $corroboration + $authority + $freshness + $evidencePoints);
+        $specificity = $this->scoreSpecificity($field, $bestDisplay ?: $normalizedValue);
+
+        $total = min(100, $corroboration + $authority + $freshness + $evidencePoints + $specificity);
 
         return [
             'total' => $total,
@@ -317,13 +459,84 @@ class ConflictDetector
                 'authority' => $authority,
                 'freshness' => $freshness,
                 'evidence' => $evidencePoints,
+                'specificity' => $specificity,
             ],
-            'freshest_human' => $freshest?->diffForHumans() ?? 'Recently',
+            'freshest_human' => $freshest ? $freshest->diffForHumans() : 'Freshness: unknown',
         ];
+    }
+
+    /**
+     * Deterministic specificity score (0-20) so richer values score higher than vague ones.
+     */
+    private function scoreSpecificity(string $field, string $value): int
+    {
+        $trimmed = trim($value);
+        if ($trimmed === '') {
+            return 0;
+        }
+
+        $words = count(array_filter(preg_split('/\s+/', $trimmed) ?: []));
+        $len = mb_strlen($trimmed);
+
+        if ($field === 'address') {
+            $score = 0;
+            if (preg_match('/\d/', $trimmed) === 1) {
+                $score += 6;
+            }
+            if (preg_match('/\b(road|rd|street|st|lane|ln|marg|chowk|nagar|colony|park|sector|phase|block|floor|shop|near|opp|plaza|complex|tower)\b/i', $trimmed) === 1) {
+                $score += 6;
+            }
+            if ($words >= 4) {
+                $score += 4;
+            }
+            if ($len >= 22) {
+                $score += 4;
+            }
+
+            return min(20, $score);
+        }
+
+        if (in_array($field, ['phone', 'whatsapp'], true)) {
+            $digits = preg_replace('/\D+/', '', $trimmed) ?? '';
+            $score = strlen($digits) >= 10 ? 12 : 5;
+            if (str_starts_with($trimmed, '+')) {
+                $score += 8;
+            }
+
+            return min(20, $score);
+        }
+
+        if ($field === 'hours') {
+            $score = 4;
+            if (preg_match('/\d{1,2}(?::\d{2})?\s*(?:am|pm)/i', $trimmed) === 1) {
+                $score += 8;
+            }
+            if (preg_match('/\b(mon|tue|wed|thu|fri|sat|sun|daily|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/i', $trimmed) === 1) {
+                $score += 8;
+            }
+
+            return min(20, $score);
+        }
+
+        if (in_array($field, ['website', 'instagram', 'facebook'], true)) {
+            $score = str_starts_with(strtolower($trimmed), 'http') ? 10 : 5;
+            $path = parse_url($trimmed, PHP_URL_PATH);
+            if (is_string($path) && strlen(trim($path, '/')) > 0) {
+                $score += 10;
+            }
+
+            return min(20, $score);
+        }
+
+        return min(20, ($words * 3) + ($len >= 24 ? 5 : 0));
     }
 
     private function fallbackEvidence(Fact $fact): ?string
     {
+        if (($fact->metadata_json['flag'] ?? null) === 'evidence not found in source') {
+            return null;
+        }
+
         $raw = $fact->source?->raw_text;
         if (! $raw) {
             return null;

@@ -59,11 +59,40 @@ class ReviewAndConflictResolutionTest extends TestCase
         $this->assertSame('+919876543210', $fact->normalized_value);
         $this->assertSame('Call 09876543210.', $fact->evidence);
         $this->assertSame('website', $fact->metadata_json['source_type'] ?? null);
-        $this->assertNotNull($fact->source_updated_at);
+        $this->assertNull($fact->source_updated_at);
         $this->assertDatabaseHas('fact_audit', [
             'fact_id' => $fact->id,
             'action' => 'extracted',
         ]);
+
+        // When a real source date (e.g. Last-Modified header) is supplied, source_updated_at is recorded.
+        $realDate = now()->subDays(3)->startOfSecond();
+        $datedSource = Source::create([
+            'project_id' => $project->id,
+            'type' => 'website',
+            'label' => 'dated.in',
+            'url' => 'https://dated.in',
+            'status' => 'ok',
+            'raw_text' => 'Call +91 98220 33333.',
+        ]);
+        Http::swap(new \Illuminate\Http\Client\Factory());
+        Http::fake([
+            'https://generativelanguage.googleapis.com/*' => Http::response([
+                'candidates' => [[
+                    'content' => ['parts' => [[
+                        'text' => json_encode([
+                            'facts' => [
+                                ['field' => 'hours', 'value' => '9am-6pm', 'evidence' => 'Call +91 98220 33333.', 'confidence' => 0.90],
+                            ],
+                            'menu_items' => [],
+                        ]),
+                    ]]],
+                ]],
+            ], 200),
+        ]);
+        (new FactExtractor(new GeminiClient('test-key', 'gemini-flash-lite-latest')))->extractFromText((string) $datedSource->raw_text, $datedSource, null, $realDate);
+        $datedFact = Fact::query()->where('source_id', $datedSource->id)->firstOrFail();
+        $this->assertSame($realDate->toIso8601String(), $datedFact->source_updated_at?->toIso8601String());
     }
 
     public function test_conflict_detector_normalizes_equivalent_phones_and_scores_live_fact_debate_advisory_only(): void
@@ -284,5 +313,151 @@ class ReviewAndConflictResolutionTest extends TestCase
 
         $this->assertSame('ready_to_generate', $project->fresh()->status);
         $this->assertFalse($m2->fresh()->confirmed);
+    }
+
+    public function test_address_specificity_containment_merge_unknown_freshness_and_plain_php_evidence_checks(): void
+    {
+        $project = Project::create(['business_name' => 'Sahyadri Kitchen', 'city' => 'Pune', 'status' => 'review']);
+        $web = Source::create([
+            'project_id' => $project->id,
+            'type' => 'website',
+            'label' => 'sahyadri.in',
+            'status' => 'ok',
+            'raw_text' => 'Located at 123 FC Road, Pune, Maharashtra. Paneer Tikka Rs 280. Dal Tadka. Free delivery.',
+            'updated_at' => now(),
+        ]);
+        $pasted = Source::create([
+            'project_id' => $project->id,
+            'type' => 'pasted',
+            'label' => 'Notes',
+            'status' => 'ok',
+            'raw_text' => 'Find us in Maharashtra. Call us soon.',
+            'updated_at' => now(),
+        ]);
+
+        Http::fakeSequence('https://generativelanguage.googleapis.com/*')
+            ->push(['candidates' => [['content' => ['parts' => [['text' => json_encode([
+                'facts' => [
+                    ['field' => 'address', 'value' => '123 FC Road, Pune, Maharashtra', 'evidence' => 'Located at 123 FC Road, Pune, Maharashtra.', 'confidence' => 0.90],
+                    ['field' => 'phone', 'value' => '+91 98220 77777', 'evidence' => 'Invented quote not in text', 'confidence' => 0.99],
+                ],
+                'menu_items' => [
+                    ['name' => 'Paneer Tikka', 'price' => '₹280', 'confidence' => 0.20], // PHP overrides to 0.95
+                    ['name' => 'Dal Tadka', 'price' => null, 'confidence' => 0.99], // PHP overrides to 0.65 & unpriced
+                    ['name' => 'Mystery Dessert', 'price' => '₹150', 'confidence' => 0.99], // PHP overrides to 0.30
+                ],
+            ])]]]]]], 200)
+            ->push(['candidates' => [['content' => ['parts' => [['text' => json_encode([
+                'facts' => [
+                    // Bare state labeled as address -> reclassified to 'state', NOT saved as 'address'
+                    ['field' => 'address', 'value' => 'Maharashtra', 'evidence' => 'Find us in Maharashtra.', 'confidence' => 0.95],
+                ],
+                'menu_items' => [],
+            ])]]]]]], 200);
+
+        $extractor = new FactExtractor(new GeminiClient('test-key', 'gemini-flash-lite-latest'));
+        $extractor->extractFromText((string) $web->raw_text, $web);
+        $extractor->extractFromText((string) $pasted->raw_text, $pasted);
+
+        // Bare region "Maharashtra" was reclassified to 'state' rather than saved as 'address'.
+        $this->assertDatabaseHas('facts', ['project_id' => $project->id, 'field' => 'state', 'value' => 'Maharashtra']);
+        $this->assertSame(1, $project->facts()->where('field', 'address')->count());
+
+        // Missing evidence quote flags fact and prevents auto-confirmation.
+        $hallucinatedPhone = $project->facts()->where('field', 'phone')->firstOrFail();
+        $this->assertSame('unverified', $hallucinatedPhone->status);
+        $this->assertSame('evidence not found in source', $hallucinatedPhone->metadata_json['flag'] ?? null);
+
+        // PHP-computed menu confidence ignores AI confidence.
+        $paneer = $project->menuItems()->where('name', 'Paneer Tikka')->firstOrFail();
+        $dal = $project->menuItems()->where('name', 'Dal Tadka')->firstOrFail();
+        $mystery = $project->menuItems()->where('name', 'Mystery Dessert')->firstOrFail();
+        $this->assertEqualsWithDelta(0.95, $paneer->confidence, 0.01);
+        $this->assertEqualsWithDelta(0.65, $dal->confidence, 0.01);
+        $this->assertEqualsWithDelta(0.30, $mystery->confidence, 0.01);
+        $this->assertTrue($paneer->hasRealPrice());
+        $this->assertFalse($dal->hasRealPrice());
+
+        // Containment dedup + unknown freshness check:
+        // Add a less specific address containing substring ("FC Road, Pune") without any source_updated_at.
+        Fact::create([
+            'project_id' => $project->id,
+            'source_id' => $pasted->id,
+            'field' => 'address',
+            'value' => 'FC Road, Pune',
+            'normalized_value' => ConflictDetector::normalize('address', 'FC Road, Pune'),
+            'status' => 'unverified',
+        ]);
+
+        $detector = new ConflictDetector();
+        // Because "fc road pune" is fully contained inside "123 fc road pune maharashtra", no conflict is flagged!
+        $this->assertSame([], $detector->detectConflicts($project->fresh()));
+
+        // Freshness unknown gives 0 freshness points and specificity rewards detailed address.
+        $vagueOther = Fact::create([
+            'project_id' => $project->id,
+            'source_id' => $pasted->id,
+            'field' => 'address',
+            'value' => 'MG Road',
+            'normalized_value' => ConflictDetector::normalize('address', 'MG Road'),
+            'status' => 'unverified',
+        ]);
+
+        $conflicts = $detector->detectConflicts($project->fresh());
+        $this->assertCount(1, $conflicts);
+        $this->assertSame('address', $conflicts[0]['field']);
+        $top = $conflicts[0]['candidates'][0];
+        $second = $conflicts[0]['candidates'][1];
+        $this->assertSame(0, $top['score_breakdown']['freshness']);
+        $this->assertSame('Freshness: unknown', $top['freshest_human']);
+        $this->assertGreaterThan($second['score_breakdown']['specificity'], $top['score_breakdown']['specificity']);
+
+        // Review page renders "Freshness: unknown" and "evidence not found in source".
+        $this->get(route('projects.review', $project->token))
+            ->assertOk()
+            ->assertSee('Freshness: unknown')
+            ->assertSee('evidence not found in source');
+
+        // Resolve the conflicting extra address so readiness gate can proceed cleanly.
+        $vagueOther->update(['status' => 'rejected']);
+
+        // Confirming readiness must NOT auto-confirm hallucinated phone nor allow unpriced Dal Tadka in pricing section.
+        $dal->update(['confirmed' => true]);
+        $this->post(route('projects.review.ready', $project->token))->assertRedirect();
+        $this->assertSame('unverified', $hallucinatedPhone->fresh()->status);
+
+        $generator = app(\App\Services\SiteGenerator::class);
+        $confirmedFacts = $project->facts()->usable()->get();
+        $confirmedMenuOnlyUnpriced = $project->menuItems()->confirmed()->get();
+        $this->assertNotContains('pricing', $generator->determineAllowedSections($project, $confirmedFacts, $confirmedMenuOnlyUnpriced, collect()));
+
+        // Now confirm priced Paneer Tikka alongside unpriced Dal Tadka: pricing section must include ONLY Paneer Tikka.
+        $paneer->update(['confirmed' => true]);
+        $confirmedMenuBoth = $project->menuItems()->confirmed()->get();
+        $this->assertContains('pricing', $generator->determineAllowedSections($project, $confirmedFacts, $confirmedMenuBoth, collect()));
+
+        Http::swap(new \Illuminate\Http\Client\Factory());
+        Http::fake([
+            'https://generativelanguage.googleapis.com/*' => Http::response([
+                'candidates' => [[
+                    'content' => ['parts' => [[
+                        'text' => json_encode([
+                            'sections' => [
+                                ['type' => 'navbar', 'sentences' => []],
+                                ['type' => 'hero', 'headline' => 'Sahyadri Kitchen', 'sentences' => []],
+                                ['type' => 'pricing', 'heading' => 'Menu', 'sentences' => []],
+                                ['type' => 'hours_location', 'sentences' => []],
+                                ['type' => 'footer', 'sentences' => []],
+                            ],
+                        ]),
+                    ]]],
+                ]],
+            ], 200),
+        ]);
+
+        $site = $generator->generate($project->fresh());
+        $pricingSection = $site->sections()->where('type', 'pricing')->firstOrFail();
+        $this->assertCount(1, $pricingSection->content_json['items']);
+        $this->assertSame('Paneer Tikka', $pricingSection->content_json['items'][0]['name']);
     }
 }

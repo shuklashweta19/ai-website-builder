@@ -10,6 +10,13 @@ use SimpleSoftwareIO\QrCode\Facades\QrCode;
 
 class LaunchKit
 {
+    public function publicUrl(Site $site): string
+    {
+        $baseUrl = rtrim((string) config('app.url', 'http://localhost'), '/');
+
+        return "{$baseUrl}/s/{$site->slug}";
+    }
+
     public function generateUniqueSlug(string $businessName, ?int $ignoreSiteId = null): string
     {
         $base = Str::slug($businessName) ?: 'business';

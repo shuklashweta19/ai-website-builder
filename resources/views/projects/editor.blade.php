@@ -8,6 +8,8 @@
             previewMode: 'desktop',
             trustMode: false,
             mobileTab: 'preview',
+            previewPaneWidth: 500,
+            previewScale: 0.4,
             saveState: 'saved',
             saveError: '',
             instruction: '',
@@ -15,6 +17,30 @@
             previewBust: Date.now(),
             token: @js($project->token),
             csrfToken: document.querySelector('meta[name=csrf-token]').getAttribute('content'),
+            init() {
+                const measure = () => {
+                    const el = this.$refs.previewViewport;
+                    if (el && el.clientWidth > 0) {
+                        this.previewPaneWidth = el.clientWidth;
+                        this.previewScale = Math.min(1, el.clientWidth / 1280);
+                    }
+                };
+                this.$nextTick(measure);
+                if (typeof ResizeObserver !== 'undefined') {
+                    const observer = new ResizeObserver(measure);
+                    this.$nextTick(() => {
+                        if (this.$refs.previewViewport) observer.observe(this.$refs.previewViewport);
+                    });
+                } else {
+                    window.addEventListener('resize', measure);
+                }
+            },
+            get desktopFrameHeight() {
+                return Math.max(760, Math.round(640 / Math.max(0.25, this.previewScale)));
+            },
+            get mobileScale() {
+                return Math.min(1, Math.max(0.5, this.previewPaneWidth / 390));
+            },
             get currentSection() {
                 return this.sections.find((s) => s.id === this.selectedId) || this.sections[0] || null;
             },
@@ -407,17 +433,29 @@
                 aria-label="Live website preview"
             >
                 <div class="mb-2 flex items-center justify-between px-1 text-[11px] text-fm-muted">
-                    <span>Live Preview (<span x-text="previewMode === 'desktop' ? 'Desktop' : 'Mobile 390px'"></span>)</span>
+                    <span>Live Preview (<span x-text="previewMode === 'desktop' ? 'Desktop 1280px' : 'Mobile 390px'"></span>)</span>
                     <a :href="previewUrl" target="_blank" rel="noopener noreferrer" class="font-semibold text-fm-primary hover:underline">Open preview tab ↗</a>
                 </div>
 
-                <div class="flex justify-center overflow-hidden rounded-xl border border-fm-text/15 bg-white">
-                    <iframe
-                        :src="previewUrl"
-                        title="Fresh Minimal live website preview"
-                        :class="previewMode === 'mobile' ? 'w-[390px] max-w-full border-x border-fm-text/15 shadow-md' : 'w-full'"
-                        class="h-[680px] bg-white transition-all duration-200"
-                    ></iframe>
+                <div x-ref="previewViewport" class="flex h-[640px] justify-center overflow-hidden rounded-xl border border-fm-text/15 bg-slate-100/70">
+                    <div
+                        class="relative overflow-hidden bg-white transition-all duration-200"
+                        :class="previewMode === 'mobile' ? 'border-x border-fm-text/15 shadow-md' : 'w-full'"
+                        :style="previewMode === 'desktop'
+                            ? `width: 100%; height: 640px;`
+                            : `width: ${Math.round(390 * mobileScale)}px; height: 640px;`"
+                    >
+                        <iframe
+                            :src="previewUrl"
+                            title="Fresh Minimal live website preview"
+                            :data-preview-mode="previewMode"
+                            :width="previewMode === 'desktop' ? 1280 : 390"
+                            :style="previewMode === 'desktop'
+                                ? `width: 1280px; height: ${desktopFrameHeight}px; transform: scale(${previewScale}); transform-origin: top left;`
+                                : `width: 390px; height: ${Math.round(640 / mobileScale)}px; transform: scale(${mobileScale}); transform-origin: top left;`"
+                            class="border-0 bg-white"
+                        ></iframe>
+                    </div>
                 </div>
             </section>
 

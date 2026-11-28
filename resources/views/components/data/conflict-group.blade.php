@@ -53,11 +53,11 @@
                         {{ $candidate['corroboration_count'] }} {{ $candidate['corroboration_count'] === 1 ? 'source' : 'sources' }}
                     </span>
                     <span class="rounded bg-fm-bg px-2 py-0.5">
-                        Freshest: {{ $candidate['freshest_human'] }}
+                        {{ $candidate['freshest_human'] === 'Freshness: unknown' ? 'Freshness: unknown' : 'Freshest: ' . $candidate['freshest_human'] }}
                     </span>
                 </div>
 
-                <div class="mt-2.5 grid grid-cols-4 gap-1.5 rounded-lg bg-fm-bg/70 p-2 text-center text-[10px] text-fm-muted">
+                <div class="mt-2.5 grid grid-cols-5 gap-1.5 rounded-lg bg-fm-bg/70 p-2 text-center text-[10px] text-fm-muted">
                     <div>
                         <p class="font-bold text-fm-text">{{ $candidate['score_breakdown']['corroboration'] }}</p>
                         <p>Corrob.</p>
@@ -73,6 +73,10 @@
                     <div>
                         <p class="font-bold text-fm-text">{{ $candidate['score_breakdown']['evidence'] }}</p>
                         <p>Evidence</p>
+                    </div>
+                    <div>
+                        <p class="font-bold text-fm-text">{{ $candidate['score_breakdown']['specificity'] ?? 0 }}</p>
+                        <p>Specific</p>
                     </div>
                 </div>
 

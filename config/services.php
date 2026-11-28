@@ -33,8 +33,16 @@ return [
 
     'gemini' => [
         'api_key' => env('GEMINI_API_KEY'),
-        'model' => env('GEMINI_MODEL', 'gemini-2.5-flash'),
+        'model' => env('GEMINI_MODEL', 'gemini-flash-lite-latest'),
+        'fallback_model' => env('GEMINI_FALLBACK_MODEL'),
         'base_url' => env('GEMINI_BASE_URL', 'https://generativelanguage.googleapis.com/v1beta'),
+        'call_delay_seconds' => (int) env('GEMINI_CALL_DELAY_SECONDS', 2),
+        'grounding_fallback' => (bool) env('GEMINI_GROUNDING_FALLBACK', false),
+    ],
+
+    'search' => [
+        'provider' => env('SEARCH_PROVIDER'),
+        'api_key' => env('SEARCH_API_KEY'),
     ],
 
 ];

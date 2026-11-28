@@ -223,4 +223,33 @@ class EditorAndPreviewTest extends TestCase
                 && str_contains($prompt, 'Calm Ayurvedic spa in Koregaon Park opened in 2019.');
         });
     }
+
+    public function test_editor_renders_1280px_desktop_and_390px_mobile_preview_and_hero_deduplicates_tagline(): void
+    {
+        [$project, $site, $hero] = $this->seedGeneratedProject();
+
+        $duplicateCopy = 'Peaceful Ayurvedic wellness in Pune';
+        $content = $hero->content_json;
+        $content['tagline'] = $duplicateCopy;
+        $content['sentences'] = [
+            ['text' => $duplicateCopy.'.', 'fact_ids' => [], 'status' => 'wording', 'unmatched_tokens' => []],
+            ['text' => 'Book your appointment today.', 'fact_ids' => [], 'status' => 'wording', 'unmatched_tokens' => []],
+        ];
+        $hero->update(['content_json' => $content]);
+
+        $this->get(route('projects.editor', $project->token))
+            ->assertOk()
+            ->assertSee('Desktop 1280px')
+            ->assertSee('Mobile 390px')
+            ->assertSee('width: 1280px', false)
+            ->assertSee('width: 390px', false);
+
+        $previewHtml = $this->get(route('projects.preview', $project->token))
+            ->assertOk()
+            ->getContent();
+
+        $bodyHtml = strstr($previewHtml, '<body') ?: $previewHtml;
+        $this->assertSame(1, substr_count($bodyHtml, $duplicateCopy));
+        $this->assertSame(1, substr_count($bodyHtml, 'Book your appointment today.'));
+    }
 }

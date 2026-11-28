@@ -5,8 +5,11 @@ namespace App\Services\SourceReader;
 use App\Models\Source;
 use App\Services\FactExtractor;
 use App\Services\GeminiClient;
+use Carbon\Carbon;
+use Carbon\CarbonInterface;
 use GuzzleHttp\Client;
 use GuzzleHttp\Exception\GuzzleException;
+use Throwable;
 
 class WebsiteReader
 {
@@ -28,6 +31,7 @@ class WebsiteReader
         }
 
         $rawText = $source->raw_text;
+        $realSourceDate = null;
 
         if (empty($rawText)) {
             $fetched = $this->fetchAndClean($source->url);
@@ -41,6 +45,7 @@ class WebsiteReader
             }
 
             $rawText = $fetched['text'];
+            $realSourceDate = $fetched['source_date'];
             $source->update(['raw_text' => $rawText]);
         }
 
@@ -53,7 +58,7 @@ class WebsiteReader
             return;
         }
 
-        $this->extractor->extractFromText($rawText, $source, "Website URL: {$source->url}");
+        $this->extractor->extractFromText($rawText, $source, "Website URL: {$source->url}", $realSourceDate);
 
         $source->update([
             'status' => 'ok',
@@ -62,7 +67,7 @@ class WebsiteReader
     }
 
     /**
-     * @return array{text: ?string, error: ?string}
+     * @return array{text: ?string, error: ?string, source_date: ?CarbonInterface}
      */
     private function fetchAndClean(string $url): array
     {
@@ -83,6 +88,7 @@ class WebsiteReader
             return [
                 'text' => null,
                 'error' => 'Could not reach the website: '.$e->getMessage(),
+                'source_date' => null,
             ];
         }
 
@@ -91,6 +97,7 @@ class WebsiteReader
             return [
                 'text' => null,
                 'error' => "Website returned HTTP {$status} and could not be read automatically.",
+                'source_date' => null,
             ];
         }
 
@@ -99,6 +106,7 @@ class WebsiteReader
             return [
                 'text' => null,
                 'error' => "Unsupported website content type ({$contentType}).",
+                'source_date' => null,
             ];
         }
 
@@ -109,13 +117,40 @@ class WebsiteReader
             return [
                 'text' => null,
                 'error' => 'The website returned too little readable text (it may require JavaScript or block bots).',
+                'source_date' => null,
             ];
         }
+
+        $sourceDate = $this->extractRealDate($response->getHeaderLine('Last-Modified'), $html, $cleanText);
 
         return [
             'text' => mb_substr($cleanText, 0, 25000),
             'error' => null,
+            'source_date' => $sourceDate,
         ];
+    }
+
+    private function extractRealDate(string $lastModified, string $html, string $cleanText): ?CarbonInterface
+    {
+        if (trim($lastModified) !== '') {
+            try {
+                return Carbon::parse(trim($lastModified));
+            } catch (Throwable) {
+            }
+        }
+
+        if (preg_match('/(?:article:modified_time|og:updated_time|dateModified)["\']?\s*(?:content=|:)\s*["\']([^"\']+)["\']/i', $html, $m) === 1) {
+            try {
+                return Carbon::parse(trim($m[1]));
+            } catch (Throwable) {
+            }
+        }
+
+        if (preg_match('/(?:©|Copyright)\s*(20\d{2})\b/iu', $cleanText, $m) === 1) {
+            return Carbon::create((int) $m[1], 1, 1);
+        }
+
+        return null;
     }
 
     private function stripHtmlToText(string $html): string

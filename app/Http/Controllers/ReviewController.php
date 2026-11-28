@@ -424,6 +424,10 @@ class ReviewController extends Controller
                 'value' => $newValue,
                 'normalized_value' => ConflictDetector::normalize($fact->field, $newValue),
                 'status' => $newStatus,
+                'metadata_json' => array_merge(
+                    is_array($fact->metadata_json) ? $fact->metadata_json : [],
+                    ['evidence_verified' => true, 'flag' => null]
+                ),
             ]);
 
             FactAudit::create([
@@ -486,6 +490,10 @@ class ReviewController extends Controller
         DB::transaction(function () use ($project): void {
             $unverified = $project->facts()->where('status', 'unverified')->get();
             foreach ($unverified as $fact) {
+                // Never auto-confirm facts whose evidence quote was not found in the source text.
+                if (($fact->metadata_json['flag'] ?? null) === 'evidence not found in source') {
+                    continue;
+                }
                 $fact->update(['status' => 'confirmed']);
                 FactAudit::create([
                     'fact_id' => $fact->id,

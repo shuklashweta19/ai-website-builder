@@ -62,10 +62,12 @@ class PdfImageReader
                 '- "unreadable": boolean',
                 '- "unreadable_reason": string|null',
                 '- "raw_text": string (concise transcription of visible text)',
+                '- "source_date": string|null (YYYY-MM-DD ONLY if a real publication/copyright/print date is visibly printed, else null)',
                 '- "facts": array of { "field": string, "value": string, "evidence": string, "confidence": number }',
-                '  Allowed fields: business_name, tagline, about, phone, whatsapp, email, address, city, hours, service, website, instagram, facebook, testimonial.',
+                '  Allowed fields: business_name, tagline, about, phone, whatsapp, email, address, city, state, hours, service, website, instagram, facebook, testimonial.',
+                '  Use "address" ONLY for street-level addresses, never bare city/state names.',
                 '  "evidence" must be the exact visible phrase or line supporting the fact.',
-                '- "menu_items": array of { "name": string, "price": string|null, "description": string|null, "confidence": number } (if this is a menu or price list; empty array otherwise).',
+                '- "menu_items": array of { "name": string, "price": string|null, "description": string|null } (if this is a menu or price list; empty array otherwise).',
             ]);
 
             $decoded = $this->gemini->extractFromMedia($absolutePath, $mimeType, $prompt, true);

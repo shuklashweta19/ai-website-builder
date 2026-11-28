@@ -49,10 +49,18 @@ class EndToEndIntegrationTest extends TestCase
             'status' => 'pending',
         ]);
 
-        // First test 429 rate-limit message
+        // First test 429 rate-limit message with separated WebSearchClient + Gemini extraction
+        config()->set('services.search.provider', 'serper');
+        config()->set('services.search.api_key', 'test-search-key');
+
         Http::fake([
+            'https://google.serper.dev/*' => Http::response([
+                'organic' => [
+                    ['title' => 'Cache Spa Pune', 'snippet' => 'Koregaon Park Pune', 'link' => 'https://cachespa.in'],
+                ],
+            ], 200),
             'https://generativelanguage.googleapis.com/*' => Http::response([
-                'error' => ['message' => 'Quota exceeded'],
+                'error' => ['message' => 'Quota exceeded per minute'],
             ], 429),
         ]);
 
@@ -137,47 +145,64 @@ class EndToEndIntegrationTest extends TestCase
             'raw_text' => 'Booking phone +91 98220 55555. Koregaon Park Lane 5, Pune.',
         ])->assertOk();
 
-        // Mock Gemini responses for menu photo, search candidates, pasted notes, and pasted social
-        Http::fakeSequence('https://generativelanguage.googleapis.com/*')
-            // Menu image extraction
-            ->push(['candidates' => [['content' => ['parts' => [['text' => json_encode([
-                'unreadable' => false,
-                'raw_text' => 'Tulsi Wellness Abhyanga Massage Rs 1800, Blurry Item Rs 999',
-                'facts' => [
-                    ['field' => 'about', 'value' => 'Ayurvedic wellness studio in Koregaon Park, Pune.', 'evidence' => 'Tulsi Wellness Koregaon Park', 'confidence' => 0.95],
+        // Mock Serper search + Gemini responses for menu photo, search candidates, pasted notes, and pasted social
+        config()->set('services.search.provider', 'serper');
+        config()->set('services.search.api_key', 'test-search-key');
+
+        Http::fake([
+            'https://google.serper.dev/*' => Http::response([
+                'organic' => [
+                    [
+                        'title' => 'Tulsi Wellness Studio',
+                        'snippet' => 'Lane 5 Koregaon Park, Pune. Call +919822044444.',
+                        'link' => 'https://tulsiwellness.example.com',
+                    ],
+                    [
+                        'title' => 'Tulsi Wellness Mumbai',
+                        'snippet' => 'Bandra, Mumbai. Call +919822000000.',
+                        'link' => 'https://tulsimumbai.example.com',
+                    ],
                 ],
-                'menu_items' => [
-                    ['name' => 'Abhyanga Massage', 'price' => '₹1,800', 'description' => '60 min', 'confidence' => 0.94],
-                    ['name' => 'Blurry Item', 'price' => '₹999', 'description' => null, 'confidence' => 0.42],
-                ],
-            ])]]]]]], 200)
-            // Grounded search text
-            ->push(['candidates' => [['content' => ['parts' => [['text' => '1. Tulsi Wellness Studio, Lane 5 Koregaon Park, Pune. 2. Tulsi Wellness Mumbai.']]]]]], 200)
-            // Grounded search structured JSON
-            ->push(['candidates' => [['content' => ['parts' => [['text' => json_encode([
-                'candidates' => [
-                    ['name' => 'Tulsi Wellness Studio', 'address' => 'Lane 5 Koregaon Park, Pune', 'phone' => '+919822044444', 'url' => null],
-                    ['name' => 'Tulsi Wellness Mumbai', 'address' => 'Bandra, Mumbai', 'phone' => '+919822000000', 'url' => null],
-                ],
-                'facts' => [],
-                'menu_items' => [],
-            ])]]]]]], 200)
-            // Pasted notes extraction
-            ->push(['candidates' => [['content' => ['parts' => [['text' => json_encode([
-                'facts' => [
-                    ['field' => 'phone', 'value' => '+91 98220 44444', 'evidence' => 'Call front desk +91 98220 44444', 'confidence' => 0.98],
-                    ['field' => 'hours', 'value' => 'Tue-Sun 10am-8pm', 'evidence' => 'Open Tue-Sun 10am-8pm', 'confidence' => 0.96],
-                ],
-                'menu_items' => [],
-            ])]]]]]], 200)
-            // Pasted social extraction (different phone -> triggers conflict!)
-            ->push(['candidates' => [['content' => ['parts' => [['text' => json_encode([
-                'facts' => [
-                    ['field' => 'phone', 'value' => '+91 98220 55555', 'evidence' => 'Booking phone +91 98220 55555', 'confidence' => 0.92],
-                    ['field' => 'address', 'value' => 'Lane 5 Koregaon Park, Pune', 'evidence' => 'Koregaon Park Lane 5, Pune', 'confidence' => 0.95],
-                ],
-                'menu_items' => [],
-            ])]]]]]], 200);
+            ], 200),
+            'https://generativelanguage.googleapis.com/*' => Http::sequence()
+                // Menu image extraction
+                ->push(['candidates' => [['content' => ['parts' => [['text' => json_encode([
+                    'unreadable' => false,
+                    'raw_text' => 'Tulsi Wellness Koregaon Park. Abhyanga Massage Rs 1800.',
+                    'facts' => [
+                        ['field' => 'about', 'value' => 'Ayurvedic wellness studio in Koregaon Park, Pune.', 'evidence' => 'Tulsi Wellness Koregaon Park', 'confidence' => 0.95],
+                    ],
+                    'menu_items' => [
+                        ['name' => 'Abhyanga Massage', 'price' => '₹1,800', 'description' => '60 min', 'confidence' => 0.94],
+                        ['name' => 'Blurry Item', 'price' => '₹999', 'description' => null, 'confidence' => 0.42],
+                    ],
+                ])]]]]]], 200)
+                // Search results structured JSON (Gemini::json only, no groundedSearch)
+                ->push(['candidates' => [['content' => ['parts' => [['text' => json_encode([
+                    'candidates' => [
+                        ['name' => 'Tulsi Wellness Studio', 'address' => 'Lane 5 Koregaon Park, Pune', 'phone' => '+919822044444', 'url' => 'https://tulsiwellness.example.com'],
+                        ['name' => 'Tulsi Wellness Mumbai', 'address' => 'Bandra, Mumbai', 'phone' => '+919822000000', 'url' => 'https://tulsimumbai.example.com'],
+                    ],
+                    'facts' => [],
+                    'menu_items' => [],
+                ])]]]]]], 200)
+                // Pasted notes extraction
+                ->push(['candidates' => [['content' => ['parts' => [['text' => json_encode([
+                    'facts' => [
+                        ['field' => 'phone', 'value' => '+91 98220 44444', 'evidence' => 'Call front desk +91 98220 44444', 'confidence' => 0.98],
+                        ['field' => 'hours', 'value' => 'Tue-Sun 10am-8pm', 'evidence' => 'Open Tue-Sun 10am-8pm', 'confidence' => 0.96],
+                    ],
+                    'menu_items' => [],
+                ])]]]]]], 200)
+                // Pasted social extraction (different phone -> triggers conflict!)
+                ->push(['candidates' => [['content' => ['parts' => [['text' => json_encode([
+                    'facts' => [
+                        ['field' => 'phone', 'value' => '+91 98220 55555', 'evidence' => 'Booking phone +91 98220 55555', 'confidence' => 0.92],
+                        ['field' => 'address', 'value' => 'Lane 5 Koregaon Park, Pune', 'evidence' => 'Koregaon Park Lane 5, Pune', 'confidence' => 0.95],
+                    ],
+                    'menu_items' => [],
+                ])]]]]]], 200),
+        ]);
 
         $readJob = function (Source $src) use ($gemini, $extractor): void {
             (new ReadSourceJob($src->id))->handle(

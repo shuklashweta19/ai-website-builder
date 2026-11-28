@@ -47,7 +47,9 @@ A facts-first AI website builder built with **Laravel 11**, **MySQL**, **Blade**
    - `DB_DATABASE=ai_website_builder`
    - `DB_USERNAME=root`
    - `DB_PASSWORD=...`
+   - `APP_URL=http://127.0.0.1:8000` (**Important:** public `/s/{slug}` links, QR codes, and WhatsApp share messages use `config('app.url')` — set `APP_URL` to your deployed domain before going live)
    - `GEMINI_API_KEY=your_key_here`
+   - `GEMINI_FALLBACK_MODEL=` (optional secondary Gemini model used after 429/503 retries are exhausted)
    - `QUEUE_CONNECTION=database`
 
 3. **Create the MySQL database & run migrations**
@@ -105,10 +107,10 @@ All tests use `DatabaseTransactions` against the configured database and fake ex
    - `APP_ENV=production`
    - `APP_DEBUG=false`
    - `APP_KEY` (generated via `php artisan key:generate --show`)
-   - `APP_URL=https://your-app-domain`
+   - `APP_URL=https://your-app-domain` (**required** — public `/s/{slug}` links, QR codes, and WhatsApp share messages use `config('app.url')` from `APP_URL`)
    - `DB_CONNECTION=mysql` + MySQL credentials
    - `QUEUE_CONNECTION=database`
-   - `GEMINI_API_KEY` and `GEMINI_MODEL=gemini-2.5-flash`
+   - `GEMINI_API_KEY`, `GEMINI_MODEL=gemini-flash-lite-latest`, and optional `GEMINI_FALLBACK_MODEL`
 3. Build step:
    ```bash
    composer install --no-dev --optimize-autoloader --no-security-blocking

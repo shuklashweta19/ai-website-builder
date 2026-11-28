@@ -111,9 +111,13 @@ class ProjectIntakeController extends Controller
                 $project->update(['status' => 'review']);
             }
 
+            $delaySeconds = 0;
             foreach ($createdSources as $source) {
                 if ($source->status === 'pending') {
-                    ReadSourceJob::dispatch($source->id)->afterCommit();
+                    ReadSourceJob::dispatch($source->id)
+                        ->delay(now()->addSeconds($delaySeconds))
+                        ->afterCommit();
+                    $delaySeconds += 2;
                 }
             }
 
