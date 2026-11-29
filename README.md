@@ -170,25 +170,21 @@ All tests use `DatabaseTransactions` against the configured database and fake ex
 
 ---
 
-## Deployment Guide (Railway / Render)
+## Deployment Guide (Railway Nixpacks — Single App Service)
 
-1. Provision a managed **MySQL** database and note the connection credentials (`DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`).
-2. Configure environment variables on your host (`APP_ENV`, `APP_DEBUG`, `APP_KEY`, `APP_URL`, `DB_*`, `QUEUE_CONNECTION`, `GEMINI_*`, `SEARCH_*`).
-3. Build step:
+1. Provision a managed **MySQL** service in your Railway project.
+2. Attach a persistent **Railway Volume** mounted at `/app/storage/app` so uploaded PDFs and photos in `storage/app/projects` persist across redeploys.
+3. Configure environment variables in the Railway service dashboard (never in Git):
+   - **App:** `APP_NAME`, `APP_ENV`, `APP_KEY` (from `php artisan key:generate --show`), `APP_DEBUG` (`false`), `APP_URL` (`https://your-app-domain`), `SESSION_SECURE_COOKIE` (`true`), `LOG_LEVEL` (`info`)
+   - **Database & Drivers:** `DB_CONNECTION` (`mysql`), `DB_URL` (or `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`), `QUEUE_CONNECTION` (`database`), `SESSION_DRIVER` (`database`), `CACHE_STORE` (`database`)
+   - **AI & Search:** `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_FALLBACK_MODEL`, `GEMINI_CALL_DELAY_SECONDS`, `GEMINI_GROUNDING_FALLBACK`, `SEARCH_PROVIDER`, `SEARCH_API_KEY`
+4. **Build (`nixpacks.toml`):** Installs PHP 8.3 (with `curl`, `fileinfo`, `gd`, `intl`, `mbstring`, `openssl`, `pdo_mysql`, `zip`) and Node 20, then runs:
    ```bash
-   composer install --no-dev --optimize-autoloader --no-security-blocking
-   npm ci && npm run build
+   composer install --no-dev --optimize-autoloader --no-interaction --no-security-blocking
+   npm ci --include=dev
+   npm run build
    ```
-4. Release / startup step:
-   ```bash
-   php artisan migrate --force
-   php artisan config:cache
-   php artisan route:cache
-   php artisan view:cache
-   ```
-5. Start both the web process and queue worker (`Procfile` included):
-   - **Web:** `php artisan serve --host=0.0.0.0 --port=$PORT`
-   - **Worker:** `php artisan queue:work --sleep=3 --tries=2 --max-time=3600`
+5. **Startup (`Procfile` → `start.sh`):** Runs `php artisan migrate --force`, `php artisan storage:link`, caches config/routes/views, starts `php artisan queue:work --sleep=3 --tries=2 --max-time=3600` in a restart loop, and serves the app via `php artisan serve --host=0.0.0.0 --port=$PORT` (forcing `https` URLs in `AppServiceProvider` when `APP_ENV=production`).
 
 ---
 

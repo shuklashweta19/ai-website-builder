@@ -1,2 +1,1 @@
-web: php artisan serve --host=0.0.0.0 --port=$PORT
-worker: php artisan queue:work --sleep=3 --tries=2 --max-time=3600
+web: bash start.sh
