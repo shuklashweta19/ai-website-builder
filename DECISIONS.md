@@ -12,18 +12,32 @@
    - `FactChecker` extracts prices, phone numbers, dates, percentages, emails, URLs, ordinals, and standalone quantities with boundary-safe regex and checks them against cited confirmed facts on both AI generation and manual editor saves.
 
 3. **Single `GeminiClient` Wrapper & Database Response Caching**
-   - All Gemini text, JSON mode, Vision/PDF multimodal extraction, and Google Search grounding calls go through `app/Services/GeminiClient.php`.
+   - All Gemini text, JSON mode, and Vision/PDF multimodal extraction calls go through `app/Services/GeminiClient.php` (sending `x-goog-api-key` in request headers so keys never appear in logged URLs).
    - Responses are cached per source in `sources.ai_response_json` so retries and reloads never waste API quota or hit unnecessary rate limits.
 
-4. **Database Queue + 2-Second Polling (No Redis / WebSockets)**
+4. **Separate Web Search API (`WebSearchClient`) Instead of Default Gemini Grounding**
+   - Gemini `google_search` grounding frequently failed on free-tier keys with HTTP 429 (`limit: 0`) quota errors.
+   - `SearchReader` instead queries a dedicated search API via `app/Services/WebSearchClient.php` (`serper` or `tavily`, returning up to 8 results) and passes only those fetched titles, snippets, and URLs to `GeminiClient::json()` for strict extraction (returning `null` for missing fields). If search keys are unset, online search is cleanly skipped (`ok` status) rather than breaking intake. Gemini grounding remains strictly opt-in behind `GEMINI_GROUNDING_FALLBACK=false`.
+
+5. **Database Queue + 2-Second Polling (No Redis / WebSockets)**
    - Uses Laravel's built-in `database` queue driver (`jobs` table) and lightweight 2-second Alpine.js polling on `/p/{token}/sources/status` and `/p/{token}/generating/status`. This keeps local setup and deployment on managed MySQL simple with zero Redis or WebSocket daemon overhead.
 
-5. **Token-Based Workspace Access & Public Media Isolation**
+6. **Token-Based Workspace Access & Public Media Isolation**
    - Projects use a random 32-character `/p/{token}` URL instead of full user authentication so owners can resume builds effortlessly without login friction.
    - Published sites at `/s/{slug}` serve only `visible = true` sections and expose approved images via `/s/{slug}/media/{source}`, never leaking the private project token, `raw_text`, or API keys.
 
-6. **Single Focused Theme (Fresh Minimal)**
-   - Focused on one cohesive design system (`Cormorant Garamond` + `Nunito Sans`, `#F7FAF7` / `#0F766E` / `#F9A8D4` palette, `24px` radius on the published site, `12px` radius in the builder) rather than spreading time thin across multiple themes.
+7. **Builder UI Theme & Dark Mode + Per-Category Generated-Site Theme Presets**
+   - **Builder UI:** Uses a playful indigo-and-lime design (`Bricolage Grotesque` + `Nunito Sans`, CSS variables in `resources/css/app.css`) with full Light and Dark modes (`html[data-theme="dark"]`), persisted in `localStorage`, defaulting to `prefers-color-scheme`, and applied via an inline `<head>` script before first paint to prevent theme flash.
+   - **Generated sites (`config/themes.php`):** Stay completely independent of the builder's dark mode and use **6 per-category presets** (`fresh-minimal`, `industrial`, `clinic-clean`, `royal-classic`, `bold-studio`, `playful-retail`). Each preset also defines a `dark_colors` palette controlled by an optional **"Dark version of this site"** toggle stored on `sites.dark_mode` (while `bold-studio` stays dark by default).
+
+8. **User-Confirmed Business Category (`BusinessCategoryDetector`)**
+   - Rather than silently guessing a site's visual look, `BusinessCategoryDetector` runs a deterministic PHP keyword match (with an optional Gemini fallback on confirmed facts only) to suggest one of 8 business categories, and asks the owner to confirm or switch the category chip on the Review screen (`projects.review.category`) to set the initial theme preset cleanly.
+
+9. **Friendly User Errors With Server-Side Technical Logs (`FriendlyError`)**
+   - Rate-limit codes (HTTP 429/503), `retryDelay` diagnostics, stack traces, and upstream provider payloads are written to `storage/logs` for debugging, while `app/Support/FriendlyError.php` maps raw technical errors into calm, plain-language messages and retry cooldowns on screen.
+
+10. **In-Place AJAX Actions on the Review Screen (`ReviewController` + Alpine `fetch`)**
+    - Confirming, editing, or rejecting facts, toggling/editing menu items, resolving conflicts, picking business categories/candidates, and adding/skipping missing fields submit JSON `fetch` requests (`Accept: application/json`) to `ReviewController` and update DOM state, badges, and sticky summary counts in place so the page never jumps back to the top. Non-JS submissions fall back to section-anchored redirects (`#category`, `#candidates`, `#menu`, `#conflicts`, `#facts`, `#gaps`) and `sessionStorage` scroll restoration.
 
 ---
 
@@ -31,7 +45,7 @@
 
 - **Instagram & Facebook scraping:** Social platforms aggressively block bots with 403s and login walls. Instead of brittle scrapers, `SocialReader` detects blocks gracefully and provides an inline paste-your-bio fallback.
 - **User accounts / login:** Replaced with shareable `/p/{token}` project links.
-- **Extra themes, section drag-reordering, & version history:** Focused on section visibility toggles, inline editing, and per-section AI regeneration with Trust Receipts.
+- **Section drag-reordering & full site snapshot rollback:** Focused on section visibility toggles, inline editing, per-section AI regeneration with Trust Receipts, and field-level `fact_audit` change history rather than drag-and-drop layout ordering or full-site version snapshots.
 - **Server-side PDF generation for posters:** Built a clean `@media print` poster view (`/p/{token}/poster`) using the browser's native Print / Save as PDF instead of heavy headless PDF dependencies.
 - **Standalone PDF text parser (`smalot/pdfparser`):** PDFs and menu photos go straight through Gemini Vision multimodal input (`extractFromMedia`).
 - **Voice note input (Web Speech API) & multilingual site output:** Deferred so core reliability, Trust Receipts, and edge-case handling stayed solid within the deadline.
@@ -41,10 +55,10 @@
 ## Known Limitations & What Is Next
 
 - **Queue worker requirement:** Asynchronous source reading and site generation require `php artisan queue:work` (or `QUEUE_CONNECTION=sync` for single-process testing).
-- **Gemini API dependency:** Live extraction, grounded business search, and site generation require a valid `GEMINI_API_KEY` in `.env` (free-tier keys may encounter HTTP 429 rate limits on rapid burst runs).
+- **Gemini & Search API dependencies:** Live extraction and generation require a valid `GEMINI_API_KEY` in `.env`, and live web search requires `SEARCH_PROVIDER` + `SEARCH_API_KEY` (free-tier keys may hit HTTP 429 per-minute or daily quota limits).
 - **Windows Vite Rollup build:** `package.json` includes an override to `@rollup/wasm-node` so `vite build` succeeds cleanly on Windows machines with Application Control policies blocking unsigned native `.node` binaries.
 - **Next enhancements:**
   - Browser Web Speech API mic button (`hi-IN`, `mr-IN`, `en-IN`) feeding the existing pasted-text extraction pipeline.
-  - Multiple theme presets & section drag-and-drop reordering.
+  - Section drag-and-drop reordering in the visual editor.
   - Optional owner authentication and custom domain mapping.
   - Scheduled source re-checks and a facts-only "Ask this business" chat widget.

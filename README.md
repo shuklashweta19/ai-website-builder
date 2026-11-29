@@ -1,8 +1,46 @@
 # AI Builds My Website (`ai-website-builder`)
 
-A facts-first AI website builder built with **Laravel 11**, **MySQL**, **Blade**, **Tailwind CSS**, **Alpine.js**, **Vite**, and the **Google Gemini API** using the **Fresh Minimal** design theme.
+A facts-first AI website builder built with **Laravel 11**, **MySQL**, **Blade**, **Tailwind CSS**, **Alpine.js**, **Vite**, and the **Google Gemini API**.
 
 **Golden Rule:** Never invent facts. Every business detail, price, phone number, address, and quote is tracked to its source, conflicts are resolved by the owner with deterministic evidence scoring, and every generated or manually edited sentence is verified by a deterministic PHP `FactChecker` (**Trust Receipts**).
+
+---
+
+## Features
+
+- **Multi-Source Business Intake:** Collect business name, city, website URL, Google Business Profile link, Instagram/Facebook links, quick notes/bio, optional web search, and up to 10 uploaded files (`PDF`, `JPG`, `PNG`, `WEBP`, up to 10 MB each).
+- **Live Background Source Reading:** Processes each uploaded document, photo, link, or search query via Laravel's `database` queue (`ReadSourceJob`) with 2-second live status polling on `/p/{token}/sources`.
+- **Facts-First Review (In-Place AJAX):** Confirm your business category, pick the right business listing, review extracted menu/price-list rows side-by-side with uploaded photos (auto-saving edits and highlighting <80% confidence rows), resolve mismatches via **Live Fact Debate**, edit/confirm/reject facts inline, fill or skip gaps, and inspect change history — all saving in place without jumping to the top.
+- **Deterministic Conflict Resolution & Verification:** Normalizes phone numbers (E.164 via `giggsey/libphonenumber-for-php`), emails, addresses, and URLs, and scores conflicting answers deterministically across corroboration, authority, freshness, and evidence. `FactChecker` verifies generated and edited claims against confirmed facts without using a second LLM.
+- **Structured AI Site Generation:** `SiteGenerator` builds structured JSON copy strictly from confirmed facts and confirmed menu items, omitting sections without verified facts.
+- **3-Pane Visual Editor & Theme Presets:** Toggle section visibility, preview live at Desktop (`1280px`) and Mobile (`390px`), inspect **Trust View** highlights and **Accuracy Check Report**, edit copy or run per-section AI rewrites, switch across **6 per-category site theme presets**, and optionally toggle a **Dark version of this site** (`sites.dark_mode`).
+- **Builder Dark Mode:** Light and dark theme in the builder UI (`html[data-theme="dark"]`) with an accessible sun/moon toggle, `localStorage` persistence, `prefers-color-scheme` default, and an inline `<head>` anti-flash script. Published and previewed sites stay independent on their own preset.
+- **Publishing & Light Launch Kit:** One-click publish to `/s/{slug}`, isolated approved media route (`/s/{slug}/media/{source}`), scannable white-tile QR code (with SVG download), copyable WhatsApp share message, and a printable PDF poster view (`/p/{token}/poster`).
+
+---
+
+## Edge Cases Handled
+
+- **Same-name businesses:** `SearchReader` extracts candidate listings with source URLs from web search results; the Review screen blocks site generation (`needs_candidate_selection`) until you pick which listing belongs to your business.
+- **Conflicting values:** `ConflictDetector` groups differing values per field with deterministic evidence chips, source tooltips, and quotes. You can pick one option, keep both (primary + secondary), or enter your own answer; rejected values stay preserved in `fact_audit` change history.
+- **Blocked social pages:** When Instagram or Facebook returns HTTP 401/403/429/999 or a login wall, `SocialReader` marks the source `blocked` and reveals an inline **Paste bio/details** box instead of brittle scraping.
+- **Missing information:** Sections lacking verified facts are omitted from generated sites rather than filled with invented text, and the Review screen prompts you in **Help us fill the gaps** where you can supply answers or click **Skip**.
+- **Unreadable files:** `PdfImageReader` validates file type/size and flags blank, corrupt, or blurry uploads (`unreadable: true`) so you see a clear retry/manual-entry prompt instead of bad extractions.
+- **AI rate limits & quotas:** `GeminiClient` paces calls (`GEMINI_CALL_DELAY_SECONDS`, default `2`s), caches raw AI JSON in `sources.ai_response_json` so retries/reloads don't repeat calls, honors `RetryInfo.retryDelay` (capped at `60`s) or `[5s, 15s, 30s]` backoff on transient 429/503 responses, falls back to `GEMINI_FALLBACK_MODEL` if configured, stops retrying immediately on daily quota or `limit: 0` tool errors, and maps technical exceptions through `FriendlyError` to plain-language UI messages and retry cooldowns while keeping technical logs in `storage/logs`.
+
+---
+
+## Design & Themes
+
+- **Builder UI Theme:** Uses **Bricolage Grotesque** (700/800) headings, **Nunito Sans** (400/600/700) body text, `20px` card corners, and pill action buttons across all 6 workflow steps. Supports **Light mode** (`#F5F5FF` / `#FFFFFF` / `#4338F0` / `#D7F55C`) and **Dark mode** (`#0F0E24` / `#1A1838` / `#7C73FF` / `#D7F55C`) via CSS custom properties, including high-contrast QR tiles kept dark-on-white for reliable scanning.
+- **Generated Site Theme Presets (`config/themes.php`):** Generated and published sites use their own preset selected automatically from the confirmed business category (or switched live in the Editor), unaffected by the builder's dark mode:
+  - **Fresh Minimal** (`fresh-minimal` — default, Cafe/Restaurant, Salon/Spa, Other)
+  - **Industrial** (`industrial` — Hardware/Industrial)
+  - **Clinic Clean** (`clinic-clean` — Clinic)
+  - **Royal Classic** (`royal-classic` — Jewellery/Premium)
+  - **Bold Studio** (`bold-studio` — Gym/Studio, dark by default)
+  - **Playful Retail** (`playful-retail` — Retail Shop)
+- Each preset also defines a `dark_colors` palette so owners can enable **"Dark version of this site"** (`sites.dark_mode`) from the Editor.
 
 ---
 
@@ -11,11 +49,11 @@ A facts-first AI website builder built with **Laravel 11**, **MySQL**, **Blade**
 | Layer | Responsibility | Key Files |
 | :--- | :--- | :--- |
 | **Intake & Sources** | Upload PDFs/images (max 10 MB), collect links/notes, dispatch database queue jobs, poll live status every 2s | `ProjectIntakeController`, `SourceController`, `ReadSourceJob`, `app/Services/SourceReader/*` |
-| **Fact Extraction & Caching** | Extract facts + verbatim evidence + menu items via Gemini and cache responses per source in `sources.ai_response_json` | `GeminiClient`, `FactExtractor`, `PdfImageReader`, `WebsiteReader`, `SocialReader`, `SearchReader` |
-| **Conflict Resolution & Live Fact Debate** | Normalize phones (E.164 via `libphonenumber-for-php`), addresses, URLs; compute advisory 0–100 deterministic evidence scores; resolve via choose/both/custom; preserve rejected values in `fact_audit` | `ConflictDetector`, `ReviewController`, `FactAudit` |
+| **Web Search & Caching** | Query `serper` or `tavily` (`WebSearchClient`), extract facts + verbatim evidence + menu items via Gemini, cache per source in `sources.ai_response_json` | `WebSearchClient`, `GeminiClient`, `FactExtractor`, `PdfImageReader`, `WebsiteReader`, `SocialReader`, `SearchReader` |
+| **Category, Conflicts & Review** | Heuristic category suggestion (`BusinessCategoryDetector`), E.164/URL normalization & scoring (`ConflictDetector`), in-place AJAX Review updates, `fact_audit` log | `ConflictDetector`, `BusinessCategoryDetector`, `ReviewController`, `FactAudit` |
 | **AI Generation** | Single structured JSON generation from confirmed facts + confirmed menu items only; omits sections lacking data; retries once on invalid JSON | `SiteGenerator`, `GenerateSiteJob`, `GenerationController` |
-| **Trust Receipts & Visual Editor** | Deterministic PHP `FactChecker` flags unsupported numerical/date/phone/price claims; three-pane editor with section visibility, desktop/mobile iframe preview, per-section AI regeneration, `I confirm this` / `Remove`, and `Facts Used` panel | `FactChecker`, `EditorController`, `resources/views/projects/editor.blade.php` |
-| **Publishing & Light Launch Kit** | Public Fresh Minimal site at `/s/{slug}`, isolated public media route, QR code SVG (`simple-qrcode`), copyable WhatsApp message, and Print-to-PDF launch poster | `PublishController`, `LaunchKit`, `resources/views/sites/show.blade.php`, `published.blade.php`, `poster.blade.php` |
+| **Trust Receipts & Visual Editor** | Deterministic PHP `FactChecker` flags unsupported claims; 3-pane editor with section visibility, desktop/mobile preview, theme presets, site dark switch, per-section rewrite, `I confirm this` / `Remove`, `Facts Used` | `FactChecker`, `EditorController`, `resources/views/projects/editor.blade.php` |
+| **Publishing & Launch Kit** | Public site at `/s/{slug}`, isolated public media route, QR code SVG (`simple-qrcode`), copyable WhatsApp share text, Print-to-PDF launch poster, friendly error mapper | `PublishController`, `LaunchKit`, `FriendlyError`, `resources/views/sites/show.blade.php`, `published.blade.php`, `poster.blade.php` |
 
 ---
 
@@ -26,6 +64,7 @@ A facts-first AI website builder built with **Laravel 11**, **MySQL**, **Blade**
 - MySQL **8.0+**
 - Node.js **20+** & npm
 - A Google **Gemini API key**
+- Optional: a **Serper** or **Tavily** API key for web search
 
 ---
 
@@ -43,14 +82,7 @@ A facts-first AI website builder built with **Laravel 11**, **MySQL**, **Blade**
    cp .env.example .env
    php artisan key:generate
    ```
-   Edit `.env` and set your MySQL credentials and Gemini API key:
-   - `DB_DATABASE=ai_website_builder`
-   - `DB_USERNAME=root`
-   - `DB_PASSWORD=...`
-   - `APP_URL=http://127.0.0.1:8000` (**Important:** public `/s/{slug}` links, QR codes, and WhatsApp share messages use `config('app.url')` — set `APP_URL` to your deployed domain before going live)
-   - `GEMINI_API_KEY=your_key_here`
-   - `GEMINI_FALLBACK_MODEL=` (optional secondary Gemini model used after 429/503 retries are exhausted)
-   - `QUEUE_CONNECTION=database`
+   Edit `.env` and set your MySQL credentials and API keys (see **Environment variables** below). Always set `APP_URL` to your active local or deployed domain so `/s/{slug}` links, QR codes, and WhatsApp share text use the right URL.
 
 3. **Create the MySQL database & run migrations**
    ```sql
@@ -86,7 +118,19 @@ A facts-first AI website builder built with **Laravel 11**, **MySQL**, **Blade**
 1. Sign in to [Google AI Studio](https://aistudio.google.com/).
 2. Click **Create API key** and copy the key.
 3. Paste it into `.env` as `GEMINI_API_KEY` (never commit `.env`).
-4. Restart `php artisan queue:work` if the worker was already running.
+4. Run `php artisan config:clear` and restart `php artisan queue:work` if the worker was already running.
+
+---
+
+## How to Get a Web Search Key
+
+Web search uses `WebSearchClient` (`serper` or `tavily`) to look up public business listings before Gemini parses the returned snippets.
+
+1. Sign up at [serper.dev](https://serper.dev/) (or [tavily.com](https://tavily.com/)) and create an API key.
+2. In your local `.env`, set `SEARCH_PROVIDER` to `serper` (or `tavily`) and set `SEARCH_API_KEY` to your key.
+3. Run `php artisan config:clear` and restart `php artisan queue:work`.
+
+**What happens if it is missing:** If `SEARCH_PROVIDER` or `SEARCH_API_KEY` is empty (and `GEMINI_GROUNDING_FALLBACK` remains `false`), `SearchReader` safely skips the online search, marks the search source `ok` (`"We skipped the online search this time. Adding your website or Google Maps link helps us find more."`), and continues processing your uploaded files, links, and pasted notes without failing the project.
 
 ---
 
@@ -128,14 +172,7 @@ All tests use `DatabaseTransactions` against the configured database and fake ex
 ## Deployment Guide (Railway / Render)
 
 1. Provision a managed **MySQL** database and note the connection credentials (`DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`).
-2. Configure environment variables on your host:
-   - `APP_ENV=production`
-   - `APP_DEBUG=false`
-   - `APP_KEY` (generated via `php artisan key:generate --show`)
-   - `APP_URL=https://your-app-domain` (**required** — public `/s/{slug}` links, QR codes, and WhatsApp share messages use `config('app.url')` from `APP_URL`)
-   - `DB_CONNECTION=mysql` + MySQL credentials
-   - `QUEUE_CONNECTION=database`
-   - `GEMINI_API_KEY`, `GEMINI_MODEL=gemini-flash-lite-latest`, and optional `GEMINI_FALLBACK_MODEL`
+2. Configure environment variables on your host (`APP_ENV`, `APP_DEBUG`, `APP_KEY`, `APP_URL`, `DB_*`, `QUEUE_CONNECTION`, `GEMINI_*`, `SEARCH_*`).
 3. Build step:
    ```bash
    composer install --no-dev --optimize-autoloader --no-security-blocking
@@ -154,22 +191,16 @@ All tests use `DatabaseTransactions` against the configured database and fake ex
 
 ---
 
-## 5-Minute Demo Video Script
+## Demo and live links
 
-- **0:00 – 0:30 · Problem & Golden Rule**
-  - Explain how typical AI website builders hallucinate fake phone numbers, prices, and reviews.
-  - Show the Fresh Minimal intake screen and explain the Golden Rule: *every sentence traces back to a confirmed fact*.
-- **0:30 – 2:00 · Business A (Clean Case)**
-  - Enter a real local business (name, city, website URL, and upload a phone photo of a menu/price list).
-  - Show live 2-second source polling completing via the database queue.
-  - On **Review**, show the menu photo side-by-side with extracted rows, confirm the verified items, leave any low-confidence row unticked, and click **Generate website**.
-  - Briefly open the Editor, click **Publish website**, open `/s/{slug}`, and show the Launch Kit QR code & WhatsApp share text.
-- **2:00 – 4:00 · Business B (Messy Edge-Case Showcase)**
-  - Enter a business with a common name, an Instagram link, and conflicting documents/notes with two different phone numbers.
-  - Show Instagram gracefully marked **Blocked** with the inline **Paste fallback** box (no fake scraping).
-  - On **Review**, pick the right listing in **Which business is yours?**, then inspect the **Live Fact Debate** card showing corroboration, freshness, evidence quotes, and the advisory deterministic score — pick a phone (or keep both) and show rejected values preserved in **Audit history**.
-- **4:00 – 4:40 · Trust Receipts & Per-Section Regeneration**
-  - In the Editor, toggle **Trust View ON** to show Green (verified) and Amber (wording) sentences with source hover tooltips.
-  - Manually type a fake price (e.g. `₹9,999`) and save — show it immediately turn **Red (Unsupported)** and drop the Trust Score. Click **I confirm this** or **Remove**, then regenerate one section with a custom instruction (e.g. `"Make it warmer"`) and open the live `/s/{slug}` URL.
-- **4:40 – 5:00 · MySQL Tables & DECISIONS.md**
-  - Briefly show the 8 MySQL tables (`projects`, `sources`, `facts`, `candidates`, `menu_items`, `sites`, `sections`, `fact_audit`) and highlight key architectural choices in `DECISIONS.md`.
+- **Demo video:** [add link]
+- **Live app:** [add link or "not deployed, run locally"]
+
+---
+
+## Known Limitations
+
+- **Queue worker required:** Asynchronous source reading and site generation require a running `php artisan queue:work` process (unless `QUEUE_CONNECTION=sync` is used for single-process local testing).
+- **Free-tier Gemini & search quotas:** Free-tier `GEMINI_API_KEY` and `SEARCH_API_KEY` accounts have strict per-minute and daily rate limits; burst runs may trigger wait cooldowns or require switching models/retrying once quota resets.
+- **No user authentication:** Projects are accessed via random 32-character `/p/{token}` links without owner accounts, passwords, or multi-user permissions.
+- **Social pages are not scraped:** `SocialReader` does not bypass Instagram or Facebook anti-bot/login walls; blocked profiles require pasting your bio/details manually via the inline fallback.
