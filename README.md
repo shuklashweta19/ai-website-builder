@@ -170,7 +170,7 @@ All tests use `DatabaseTransactions` against the configured database and fake ex
 
 ---
 
-## Deployment Guide (Railway Nixpacks — Single App Service)
+## Deployment Guide (Railway — Single App Service)
 
 1. Provision a managed **MySQL** service in your Railway project.
 2. Attach a persistent **Railway Volume** mounted at `/app/storage/app` so uploaded PDFs and photos in `storage/app/projects` persist across redeploys.
@@ -178,13 +178,11 @@ All tests use `DatabaseTransactions` against the configured database and fake ex
    - **App:** `APP_NAME`, `APP_ENV`, `APP_KEY` (from `php artisan key:generate --show`), `APP_DEBUG` (`false`), `APP_URL` (`https://your-app-domain`), `SESSION_SECURE_COOKIE` (`true`), `LOG_LEVEL` (`info`)
    - **Database & Drivers:** `DB_CONNECTION` (`mysql`), `DB_URL` (or `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`), `QUEUE_CONNECTION` (`database`), `SESSION_DRIVER` (`database`), `CACHE_STORE` (`database`)
    - **AI & Search:** `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_FALLBACK_MODEL`, `GEMINI_CALL_DELAY_SECONDS`, `GEMINI_GROUNDING_FALLBACK`, `SEARCH_PROVIDER`, `SEARCH_API_KEY`
-4. **Build (`nixpacks.toml`):** Installs PHP 8.3 (with `curl`, `fileinfo`, `gd`, `intl`, `mbstring`, `openssl`, `pdo_mysql`, `zip`) and Node 20, then runs:
+4. **Build (`railway.json`, `.node-version`, `composer.json`, `package.json`):** Railpack reads `.node-version` (`20`), `package.json` (`engines.node >=20`), and `composer.json` (`php ^8.2` + `ext-*`), then runs:
    ```bash
-   composer install --no-dev --optimize-autoloader --no-interaction --no-security-blocking
-   npm ci --include=dev
-   npm run build
+   composer install --no-dev --optimize-autoloader --no-interaction --no-security-blocking && npm ci --include=dev --no-audit --no-fund && npm run build
    ```
-5. **Startup (`Procfile` → `start.sh`):** Runs `php artisan migrate --force`, `php artisan storage:link`, caches config/routes/views, starts `php artisan queue:work --sleep=3 --tries=2 --max-time=3600` in a restart loop, and serves the app via `php artisan serve --host=0.0.0.0 --port=$PORT` (forcing `https` URLs in `AppServiceProvider` when `APP_ENV=production`).
+5. **Startup (`railway.json` / `Procfile` → `start.sh`):** Runs `php artisan migrate --force`, `php artisan storage:link`, caches config/routes/views, starts `php artisan queue:work --sleep=3 --tries=2 --max-time=3600` in a restart loop, and serves the app via `php artisan serve --host=0.0.0.0 --port=$PORT` (forcing `https` URLs in `AppServiceProvider` when `APP_ENV=production`).
 
 ---
 
