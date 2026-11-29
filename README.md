@@ -16,6 +16,7 @@ A facts-first AI website builder built with **Laravel 11**, **MySQL**, **Blade**
 - **3-Pane Visual Editor & Theme Presets:** Toggle section visibility, preview live at Desktop (`1280px`) and Mobile (`390px`), inspect **Trust View** highlights and **Accuracy Check Report**, edit copy or run per-section AI rewrites, switch across **6 per-category site theme presets**, and optionally toggle a **Dark version of this site** (`sites.dark_mode`).
 - **Builder Dark Mode:** Light and dark theme in the builder UI (`html[data-theme="dark"]`) with an accessible sun/moon toggle, `localStorage` persistence, `prefers-color-scheme` default, and an inline `<head>` anti-flash script. Published and previewed sites stay independent on their own preset.
 - **Publishing & Light Launch Kit:** One-click publish to `/s/{slug}`, isolated approved media route (`/s/{slug}/media/{source}`), scannable white-tile QR code (with SVG download), copyable WhatsApp share message, and a printable PDF poster view (`/p/{token}/poster`).
+- **Download website (ZIP):** Export any published site as a standalone ZIP (`index.html` with inlined CSS, relative `images/`, and `README.txt`) with zero private tokens, ready to open in a browser or deploy to Netlify or GitHub Pages.
 
 ---
 

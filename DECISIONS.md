@@ -39,6 +39,9 @@
 10. **In-Place AJAX Actions on the Review Screen (`ReviewController` + Alpine `fetch`)**
     - Confirming, editing, or rejecting facts, toggling/editing menu items, resolving conflicts, picking business categories/candidates, and adding/skipping missing fields submit JSON `fetch` requests (`Accept: application/json`) to `ReviewController` and update DOM state, badges, and sticky summary counts in place so the page never jumps back to the top. Non-JS submissions fall back to section-anchored redirects (`#category`, `#candidates`, `#menu`, `#conflicts`, `#facts`, `#gaps`) and `sessionStorage` scroll restoration.
 
+11. **Standalone Static ZIP Export (`StaticSiteExporter`)**
+    - Owners can click **Download website (ZIP)** on the Published screen to stream a self-contained ZIP (`index.html` with compiled CSS inlined, approved images in `images/` with relative paths, `README.txt`, and no project tokens or private data) so the site can be opened offline or hosted anywhere (e.g., Netlify or GitHub Pages). Because verified facts and contact details are baked into static HTML at export time, any later edits in the builder require generating a fresh ZIP export.
+
 ---
 
 ## What Was Reduced or Cut
