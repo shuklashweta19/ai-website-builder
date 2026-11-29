@@ -52,7 +52,7 @@ return [
     |
     */
 
-    'url' => env('APP_URL', 'http://localhost'),
+    'url' => \App\Support\AppUrl::normalize(env('APP_URL', 'http://localhost')),
 
     /*
     |--------------------------------------------------------------------------
