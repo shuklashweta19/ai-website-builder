@@ -85,8 +85,33 @@ A facts-first AI website builder built with **Laravel 11**, **MySQL**, **Blade**
 
 1. Sign in to [Google AI Studio](https://aistudio.google.com/).
 2. Click **Create API key** and copy the key.
-3. Paste it into `.env` as `GEMINI_API_KEY=...` (never commit `.env`).
+3. Paste it into `.env` as `GEMINI_API_KEY` (never commit `.env`).
 4. Restart `php artisan queue:work` if the worker was already running.
+
+---
+
+## Pre-Commit Secret Protection
+
+Because `.git/hooks/` is not cloned with the repository, enable the included secret-scanning pre-commit hook after cloning:
+
+```bash
+cp scripts/pre-commit-secret-check.sh .git/hooks/pre-commit && chmod +x .git/hooks/pre-commit
+```
+
+This blocks staging `.env` files (other than `.env.example`) as well as known API key prefixes (`AIza...`, `tvly-...`, `sk-...`, `ghp_...`) or non-empty secret assignments outside `.env.example`.
+
+---
+
+## Environment variables
+
+All secrets and credentials are configured locally in your untracked `.env` file or in your hosting dashboard (**Railway** or **Render**), never in this repository. Copy `.env.example` as a template and provide values for the variables below:
+
+- **Application:** `APP_NAME`, `APP_ENV`, `APP_KEY`, `APP_DEBUG`, `APP_TIMEZONE`, `APP_URL`, `APP_LOCALE`, `APP_FALLBACK_LOCALE`, `APP_FAKER_LOCALE`, `APP_MAINTENANCE_DRIVER`, `APP_MAINTENANCE_STORE`, `BCRYPT_ROUNDS`, `VITE_APP_NAME`
+- **Logging, Cache, Session & Queue:** `LOG_CHANNEL`, `LOG_STACK`, `LOG_DEPRECATIONS_CHANNEL`, `LOG_LEVEL`, `BROADCAST_CONNECTION`, `FILESYSTEM_DISK`, `QUEUE_CONNECTION`, `CACHE_STORE`, `CACHE_PREFIX`, `SESSION_DRIVER`, `SESSION_LIFETIME`, `SESSION_ENCRYPT`, `SESSION_PATH`, `SESSION_DOMAIN`
+- **Database (MySQL):** `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`
+- **Google Gemini AI:** `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_FALLBACK_MODEL`, `GEMINI_BASE_URL`, `GEMINI_CALL_DELAY_SECONDS`, `GEMINI_GROUNDING_FALLBACK`
+- **Web Search (`serper` or `tavily`):** `SEARCH_PROVIDER`, `SEARCH_API_KEY`
+- **Optional Mail / Redis / Memcached / S3:** `MAIL_MAILER`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_ENCRYPTION`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`, `REDIS_CLIENT`, `REDIS_HOST`, `REDIS_PASSWORD`, `REDIS_PORT`, `MEMCACHED_HOST`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION`, `AWS_BUCKET`, `AWS_USE_PATH_STYLE_ENDPOINT`
 
 ---
 
