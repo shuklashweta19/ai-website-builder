@@ -11,6 +11,7 @@ use App\Services\SourceReader\SocialReader;
 use App\Services\SourceReader\WebsiteReader;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 class ReadSourceJob implements ShouldQueue
@@ -54,6 +55,12 @@ class ReadSourceJob implements ShouldQueue
                 ]),
             };
         } catch (Throwable $e) {
+            Log::error('Source reading failed', [
+                'source_id' => $source->id,
+                'type' => $source->type,
+                'error' => $e->getMessage(),
+            ]);
+
             $source->update([
                 'status' => 'failed',
                 'error' => $e->getMessage(),

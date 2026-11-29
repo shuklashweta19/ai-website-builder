@@ -15,6 +15,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Throwable;
 
@@ -89,6 +90,11 @@ class EditorController extends Controller
         }
 
         $trustMode = $request->boolean('trust');
+        $requestedTheme = $request->query('theme');
+        $validThemes = array_keys(config('themes.presets', []));
+        $previewTheme = is_string($requestedTheme) && in_array($requestedTheme, $validThemes, true)
+            ? $requestedTheme
+            : null;
         $usableFacts = $project->facts()
             ->usable()
             ->with('source')
@@ -103,11 +109,32 @@ class EditorController extends Controller
         return view('sites.show', [
             'project' => $project,
             'site' => $site,
+            'themeKey' => $previewTheme ?? $site->theme,
             'sections' => $site->sections->where('visible', true)->values(),
             'usableFacts' => $usableFacts,
             'imagesById' => $imagesById,
             'trustMode' => $trustMode,
             'isPreview' => true,
+        ]);
+    }
+
+    public function updateTheme(Request $request, string $token): JsonResponse
+    {
+        $project = Project::query()->where('token', $token)->with('site')->firstOrFail();
+        $site = $project->site;
+
+        if (! $site) {
+            return response()->json(['message' => 'No generated site found.'], 404);
+        }
+
+        $data = $request->validate([
+            'theme' => ['required', 'string', Rule::in(array_keys(config('themes.presets', [])))],
+        ]);
+
+        $site->update(['theme' => $data['theme']]);
+
+        return response()->json([
+            'theme' => $site->theme,
         ]);
     }
 

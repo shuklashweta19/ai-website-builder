@@ -7,6 +7,7 @@ use App\Models\FactAudit;
 use App\Models\Project;
 use App\Services\ConflictDetector;
 use App\Services\FactChecker;
+use App\Support\FriendlyError;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
@@ -92,7 +93,7 @@ class GenerationController extends Controller
                 'token' => $project->token,
                 'business_name' => $project->business_name,
                 'status' => $project->status,
-                'generation_error' => $project->chosen_candidate_json['generation_error'] ?? null,
+                'generation_error' => FriendlyError::forGeneration($project->chosen_candidate_json['generation_error'] ?? null),
             ],
             'done' => in_array($project->status, ['generated', 'generation_failed', 'published'], true),
             'site' => $site ? [

@@ -8,13 +8,17 @@ use App\Models\FactAudit;
 use App\Models\MenuItem;
 use App\Models\Project;
 use App\Models\Source;
+use App\Services\BusinessCategoryDetector;
 use App\Services\ConflictDetector;
 use App\Services\FactExtractor;
 use App\Services\GeminiClient;
+use App\Support\FriendlyError;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -22,7 +26,7 @@ use Throwable;
 
 class ReviewController extends Controller
 {
-    public function index(string $token, ConflictDetector $detector): View
+    public function index(string $token, ConflictDetector $detector, BusinessCategoryDetector $categoryDetector): View
     {
         $project = Project::query()
             ->where('token', $token)
@@ -38,8 +42,16 @@ class ReviewController extends Controller
         $missingFields = $detector->missingFields($project);
         $readiness = $detector->readiness($project);
 
+        $confirmedCategoryFact = $project->facts
+            ->where('field', 'business_category')
+            ->whereIn('status', ['confirmed', 'user_provided'])
+            ->sortByDesc('id')
+            ->first();
+        $suggestedCategory = $confirmedCategoryFact?->value ?? $categoryDetector->detect($project, false);
+
         $activeFacts = $project->facts
             ->where('status', '!=', 'rejected')
+            ->where('field', '!=', 'business_category')
             ->sortBy([['field', 'asc'], ['id', 'asc']])
             ->values();
 
@@ -53,6 +65,21 @@ class ReviewController extends Controller
             })
             ->values();
 
+        $serializedMenuGroups = $menuGroups->map(function (array $group) use ($project): array {
+            /** @var Source|null $source */
+            $source = $group['source'];
+
+            return [
+                'source_id' => $source?->id,
+                'source_label' => $source?->label ?? 'Uploaded file',
+                'source_type' => $source?->type ?? 'document',
+                'preview_url' => ($source && $source->type === 'image' && $source->path)
+                    ? route('projects.sources.preview', [$project->token, $source->id])
+                    : null,
+                'items' => $group['items']->map(fn (MenuItem $item) => $this->serializeMenuItem($item))->values()->all(),
+            ];
+        })->values()->all();
+
         $audits = FactAudit::query()
             ->whereIn('fact_id', $project->facts->pluck('id'))
             ->with('fact.source')
@@ -64,6 +91,8 @@ class ReviewController extends Controller
             ->filter(fn (Source $s) => $s->status === 'ok' && filled($s->raw_text) && empty($s->ai_response_json))
             ->count();
 
+        $reviewSummary = $this->buildReviewSummary($project, $detector);
+
         return view('projects.review', [
             'project' => $project,
             'candidates' => $project->candidates,
@@ -74,6 +103,36 @@ class ReviewController extends Controller
             'readiness' => $readiness,
             'audits' => $audits,
             'unextractedCount' => $unextractedCount,
+            'categories' => config('themes.categories', []),
+            'suggestedCategory' => $suggestedCategory,
+            'confirmedCategoryFact' => $confirmedCategoryFact,
+            'initialReviewState' => [
+                'token' => $project->token,
+                'summary' => $reviewSummary,
+                'categories' => config('themes.categories', []),
+                'selected_category' => $suggestedCategory,
+                'category_confirmed' => $confirmedCategoryFact !== null,
+                'candidates' => $project->candidates->map(fn (Candidate $c) => [
+                    'id' => $c->id,
+                    'name' => $c->name,
+                    'address' => $c->address,
+                    'phone' => $c->phone,
+                    'url' => $c->url,
+                    'selected' => (bool) $c->selected,
+                ])->values()->all(),
+                'menu_groups' => $serializedMenuGroups,
+                'conflicts' => $conflicts,
+                'facts' => $activeFacts->map(fn (Fact $f) => $this->serializeFact($f))->values()->all(),
+                'missing_fields' => collect($missingFields)->map(fn (array $meta, string $field) => array_merge($meta, ['field' => $field]))->values()->all(),
+                'audits' => $audits->map(fn (FactAudit $a) => [
+                    'id' => $a->id,
+                    'action' => str_replace('_', ' ', $a->action),
+                    'field' => str_replace('_', ' ', (string) $a->fact?->field),
+                    'old_value' => $a->old_value,
+                    'new_value' => $a->new_value,
+                    'when' => $a->created_at?->diffForHumans(),
+                ])->values()->all(),
+            ],
         ]);
     }
 
@@ -82,7 +141,7 @@ class ReviewController extends Controller
         $project = Project::query()->where('token', $token)->with('sources')->firstOrFail();
 
         if (! $gemini->isConfigured()) {
-            return back()->withErrors(['extract' => 'GEMINI_API_KEY is not configured in .env.']);
+            return back()->withErrors(['extract' => 'We need an active AI setup before reading waiting items.']);
         }
 
         $count = 0;
@@ -92,7 +151,9 @@ class ReviewController extends Controller
                     $extractor->extractFromText((string) $source->raw_text, $source);
                     $count++;
                 } catch (Throwable $e) {
-                    return back()->withErrors(['extract' => "Failed extracting {$source->label}: {$e->getMessage()}"]);
+                    $friendly = FriendlyError::forSource($e->getMessage(), $source->type, $source->label);
+
+                    return back()->withErrors(['extract' => $friendly['message']]);
                 }
             }
         }
@@ -100,7 +161,7 @@ class ReviewController extends Controller
         return back()->with('status', $count > 0 ? "Extracted facts from {$count} source(s)." : 'All processed sources are already extracted.');
     }
 
-    public function selectCandidate(Request $request, string $token): RedirectResponse
+    public function selectCandidate(Request $request, string $token, ConflictDetector $detector): JsonResponse|RedirectResponse
     {
         $project = Project::query()->where('token', $token)->firstOrFail();
 
@@ -131,10 +192,78 @@ class ReviewController extends Controller
             $project->update(['chosen_candidate_json' => $meta]);
         });
 
-        return back()->with('status', "Selected business listing: {$candidate->name}.");
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'message' => "Chosen business listing: {$candidate->name}.",
+                'chosen_candidate_id' => $candidate->id,
+                'chosen_candidate_name' => $candidate->name,
+                'summary' => $this->buildReviewSummary($project, $detector),
+            ]);
+        }
+
+        return redirect()
+            ->to(route('projects.review', $project->token).'#candidates')
+            ->with('status', "Chosen business listing: {$candidate->name}.");
     }
 
-    public function resolveConflict(Request $request, string $token, ConflictDetector $detector): RedirectResponse
+    public function confirmCategory(Request $request, string $token, BusinessCategoryDetector $categoryDetector, ConflictDetector $detector): JsonResponse|RedirectResponse
+    {
+        $project = Project::query()->where('token', $token)->with('site')->firstOrFail();
+
+        $data = $request->validate([
+            'category' => ['required', 'string', Rule::in(config('themes.categories', []))],
+        ]);
+
+        $category = $data['category'];
+
+        DB::transaction(function () use ($project, $category, $categoryDetector): void {
+            Fact::query()
+                ->where('project_id', $project->id)
+                ->where('field', 'business_category')
+                ->where('status', '!=', 'rejected')
+                ->update(['status' => 'rejected']);
+
+            $fact = Fact::create([
+                'project_id' => $project->id,
+                'source_id' => null,
+                'field' => 'business_category',
+                'value' => $category,
+                'normalized_value' => strtolower($category),
+                'evidence' => 'Confirmed by owner on review',
+                'metadata_json' => ['source_type' => 'user_provided', 'source_label' => 'Owner input'],
+                'confidence' => 1.0,
+                'status' => 'user_provided',
+            ]);
+
+            FactAudit::create([
+                'fact_id' => $fact->id,
+                'action' => 'user_provided',
+                'old_value' => null,
+                'new_value' => $category,
+                'by' => 'user',
+            ]);
+
+            if ($project->site) {
+                $project->site->update(['theme' => $categoryDetector->presetForCategory($category)]);
+            }
+        });
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'message' => "Saved business category: {$category}.",
+                'category' => $category,
+                'summary' => $this->buildReviewSummary($project, $detector),
+            ]);
+        }
+
+        return redirect()
+            ->to(route('projects.review', $project->token).'#category')
+            ->with('status', "Saved business category: {$category}.");
+    }
+
+    public function resolveConflict(Request $request, string $token, ConflictDetector $detector): JsonResponse|RedirectResponse
     {
         $project = Project::query()->where('token', $token)->firstOrFail();
 
@@ -291,10 +420,32 @@ class ReviewController extends Controller
 
         $label = ucfirst(str_replace('_', ' ', $field));
 
-        return back()->with('status', "Resolved conflict for {$label}.");
+        if ($request->expectsJson()) {
+            $activeFieldFacts = $project->facts()
+                ->with('source')
+                ->where('field', $field)
+                ->orderBy('id')
+                ->get()
+                ->map(fn (Fact $f) => $this->serializeFact($f))
+                ->values()
+                ->all();
+
+            return response()->json([
+                'ok' => true,
+                'message' => "Resolved {$label}.",
+                'field' => $field,
+                'field_facts' => $activeFieldFacts,
+                'conflicts' => $detector->detectConflicts($project->fresh(['facts.source', 'sources'])),
+                'summary' => $this->buildReviewSummary($project, $detector),
+            ]);
+        }
+
+        return redirect()
+            ->to(route('projects.review', $project->token).'#conflicts')
+            ->with('status', "Resolved conflict for {$label}.");
     }
 
-    public function confirmMenuItems(Request $request, string $token): RedirectResponse
+    public function confirmMenuItems(Request $request, string $token, ConflictDetector $detector): JsonResponse|RedirectResponse
     {
         $project = Project::query()->where('token', $token)->firstOrFail();
 
@@ -307,7 +458,10 @@ class ReviewController extends Controller
             'items.*.delete' => ['nullable', 'boolean'],
         ]);
 
-        DB::transaction(function () use ($project, $data): void {
+        $updated = [];
+        $deletedIds = [];
+
+        DB::transaction(function () use ($project, $data, &$updated, &$deletedIds): void {
             foreach (($data['items'] ?? []) as $itemId => $row) {
                 $menuItem = MenuItem::query()
                     ->where('project_id', $project->id)
@@ -319,6 +473,7 @@ class ReviewController extends Controller
                 }
 
                 if (! empty($row['delete'])) {
+                    $deletedIds[] = $menuItem->id;
                     $menuItem->delete();
                     continue;
                 }
@@ -329,15 +484,29 @@ class ReviewController extends Controller
                     'description' => isset($row['description']) && trim((string) $row['description']) !== '' ? trim((string) $row['description']) : null,
                     'confirmed' => ! empty($row['confirmed']),
                 ]);
+
+                $updated[] = $this->serializeMenuItem($menuItem->fresh());
             }
         });
 
         $confirmedCount = $project->menuItems()->where('confirmed', true)->count();
 
-        return back()->with('status', "Saved menu confirmations ({$confirmedCount} confirmed item(s)).");
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'message' => "Saved ({$confirmedCount} confirmed).",
+                'items' => $updated,
+                'deleted_ids' => $deletedIds,
+                'summary' => $this->buildReviewSummary($project, $detector),
+            ]);
+        }
+
+        return redirect()
+            ->to(route('projects.review', $project->token).'#menu')
+            ->with('status', "Saved menu confirmations ({$confirmedCount} confirmed item(s)).");
     }
 
-    public function storeFact(Request $request, string $token): RedirectResponse
+    public function storeFact(Request $request, string $token, ConflictDetector $detector): JsonResponse|RedirectResponse
     {
         $project = Project::query()->where('token', $token)->firstOrFail();
 
@@ -349,7 +518,7 @@ class ReviewController extends Controller
         $field = mb_substr(strtolower(trim($data['field'])), 0, 64);
         $value = trim($data['value']);
 
-        DB::transaction(function () use ($project, $field, $value): void {
+        $createdFact = DB::transaction(function () use ($project, $field, $value): Fact {
             $fact = Fact::create([
                 'project_id' => $project->id,
                 'source_id' => null,
@@ -376,12 +545,26 @@ class ReviewController extends Controller
                 $meta['skipped_fields'] = array_values(array_diff($meta['skipped_fields'], [$field]));
                 $project->update(['chosen_candidate_json' => $meta]);
             }
+
+            return $fact;
         });
 
-        return back()->with('status', 'Added fact for '.ucfirst(str_replace('_', ' ', $field)).'.');
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'message' => 'Saved.',
+                'fact' => $this->serializeFact($createdFact->load('source')),
+                'missing_fields' => collect($detector->missingFields($project->fresh()))->map(fn (array $meta, string $f) => array_merge($meta, ['field' => $f]))->values()->all(),
+                'summary' => $this->buildReviewSummary($project, $detector),
+            ]);
+        }
+
+        return redirect()
+            ->to(route('projects.review', $project->token).'#facts')
+            ->with('status', 'Added fact for '.ucfirst(str_replace('_', ' ', $field)).'.');
     }
 
-    public function skipMissing(Request $request, string $token): RedirectResponse
+    public function skipMissing(Request $request, string $token, ConflictDetector $detector): JsonResponse|RedirectResponse
     {
         $project = Project::query()->where('token', $token)->firstOrFail();
 
@@ -399,10 +582,22 @@ class ReviewController extends Controller
             $project->update(['chosen_candidate_json' => $meta]);
         }
 
-        return back()->with('status', 'Skipped '.ucfirst(str_replace('_', ' ', $field)).' prompt.');
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'message' => 'Skipped.',
+                'field' => $field,
+                'missing_fields' => collect($detector->missingFields($project->fresh()))->map(fn (array $m, string $f) => array_merge($m, ['field' => $f]))->values()->all(),
+                'summary' => $this->buildReviewSummary($project, $detector),
+            ]);
+        }
+
+        return redirect()
+            ->to(route('projects.review', $project->token).'#gaps')
+            ->with('status', 'Skipped '.ucfirst(str_replace('_', ' ', $field)).' prompt.');
     }
 
-    public function updateFact(Request $request, string $token, Fact $fact): RedirectResponse
+    public function updateFact(Request $request, string $token, Fact $fact, ConflictDetector $detector): JsonResponse|RedirectResponse
     {
         $project = $this->resolveProjectAndFact($token, $fact);
 
@@ -439,12 +634,24 @@ class ReviewController extends Controller
             ]);
         });
 
-        return back()->with('status', $changed ? 'Fact updated and confirmed.' : 'Fact confirmed.');
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'message' => 'Saved',
+                'fact' => $this->serializeFact($fact->fresh('source')),
+                'conflicts' => $detector->detectConflicts($project->fresh(['facts.source', 'sources'])),
+                'summary' => $this->buildReviewSummary($project, $detector),
+            ]);
+        }
+
+        return redirect()
+            ->to(route('projects.review', $project->token).'#facts')
+            ->with('status', $changed ? 'Fact updated and confirmed.' : 'Fact confirmed.');
     }
 
-    public function destroyFact(string $token, Fact $fact): RedirectResponse
+    public function destroyFact(Request $request, string $token, Fact $fact, ConflictDetector $detector): JsonResponse|RedirectResponse
     {
-        $this->resolveProjectAndFact($token, $fact);
+        $project = $this->resolveProjectAndFact($token, $fact);
 
         DB::transaction(function () use ($fact): void {
             $oldValue = $fact->value;
@@ -459,7 +666,19 @@ class ReviewController extends Controller
             ]);
         });
 
-        return back()->with('status', 'Fact removed and preserved in audit history.');
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'message' => 'Rejected',
+                'fact' => $this->serializeFact($fact->fresh('source')),
+                'conflicts' => $detector->detectConflicts($project->fresh(['facts.source', 'sources'])),
+                'summary' => $this->buildReviewSummary($project, $detector),
+            ]);
+        }
+
+        return redirect()
+            ->to(route('projects.review', $project->token).'#facts')
+            ->with('status', 'Fact removed and preserved in audit history.');
     }
 
     public function previewSource(string $token, Source $source): BinaryFileResponse
@@ -519,5 +738,92 @@ class ReviewController extends Controller
         }
 
         return $project;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function buildReviewSummary(Project $project, ConflictDetector $detector): array
+    {
+        $project = $project->fresh(['facts', 'menuItems', 'candidates']) ?? $project;
+        $readiness = $detector->readiness($project);
+
+        $confirmedCategory = $project->facts
+            ->where('field', 'business_category')
+            ->whereIn('status', ['confirmed', 'user_provided'])
+            ->sortByDesc('id')
+            ->first();
+
+        $confirmedFactsCount = $project->facts
+            ->where('field', '!=', 'business_category')
+            ->whereIn('status', ['confirmed', 'user_provided'])
+            ->count();
+
+        $confirmedMenuCount = $project->menuItems->where('confirmed', true)->count();
+        $totalMenuCount = $project->menuItems->count();
+        $needsCategory = $confirmedCategory === null;
+        $needsCandidates = $readiness['needs_candidate_selection'];
+        $unresolvedConflicts = $readiness['unresolved_conflicts_count'];
+
+        // Button enables as soon as no conflicts and no missing business choice remain.
+        $canCreate = $readiness['can_generate'];
+        $attentionCount = ($needsCandidates ? 1 : 0) + $unresolvedConflicts;
+
+        $disabledHint = $unresolvedConflicts > 0
+            ? 'Pick one answer for each mismatch to continue.'
+            : ($needsCandidates
+                ? 'Choose which business listing is yours to continue.'
+                : 'Everything looks good — ready to create your website.');
+
+        return [
+            'confirmed_count' => $confirmedFactsCount + $confirmedMenuCount + ($confirmedCategory ? 1 : 0),
+            'confirmed_facts_count' => $confirmedFactsCount,
+            'confirmed_menu_count' => $confirmedMenuCount,
+            'total_menu_count' => $totalMenuCount,
+            'attention_count' => $attentionCount,
+            'needs_category' => $needsCategory,
+            'needs_candidate_selection' => $needsCandidates,
+            'unresolved_conflicts_count' => $unresolvedConflicts,
+            'unconfirmed_menu_items_count' => $readiness['unconfirmed_menu_items_count'],
+            'can_create' => $canCreate,
+            'disabled_hint' => $disabledHint,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function serializeFact(Fact $fact): array
+    {
+        return [
+            'id' => $fact->id,
+            'field' => $fact->field,
+            'field_label' => ucfirst(str_replace('_', ' ', $fact->field)),
+            'value' => $fact->value,
+            'status' => $fact->status,
+            'evidence' => $fact->evidence,
+            'source_label' => $fact->source?->label ?? ($fact->status === 'user_provided' ? 'Added by you' : 'Source'),
+            'source_type' => $fact->source?->type ?? ($fact->status === 'user_provided' ? 'owner' : 'source'),
+            'role' => $fact->metadata_json['role'] ?? null,
+            'flag' => $fact->metadata_json['flag'] ?? null,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function serializeMenuItem(MenuItem $item): array
+    {
+        return [
+            'id' => $item->id,
+            'source_id' => $item->source_id,
+            'name' => $item->name,
+            'price' => $item->price ?? '',
+            'description' => $item->description ?? '',
+            'confirmed' => (bool) $item->confirmed,
+            'confidence' => (float) ($item->confidence ?? 1.0),
+            'confidence_pct' => (int) round(((float) ($item->confidence ?? 1.0)) * 100),
+            'low_confidence' => ($item->confidence ?? 1.0) < 0.80,
+        ];
     }
 }

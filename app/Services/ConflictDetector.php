@@ -594,12 +594,10 @@ class ConflictDetector
 
         $blockers = [];
         if ($needsCandidate) {
-            $blockers[] = 'Select which business listing matches yours.';
+            $blockers[] = 'Choose which business listing matches yours to continue.';
         }
         if ($conflictsCount > 0) {
-            $blockers[] = $conflictsCount === 1
-                ? 'Resolve 1 conflicting fact before generating.'
-                : "Resolve {$conflictsCount} conflicting facts before generating.";
+            $blockers[] = 'Pick one answer for each mismatch to continue.';
         }
 
         return [

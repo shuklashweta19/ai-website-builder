@@ -263,6 +263,10 @@ class WebsiteGenerationAndFactCheckerTest extends TestCase
         Queue::assertPushed(GenerateSiteJob::class, 1);
         $this->get(route('projects.generating', $project->token))
             ->assertOk()
-            ->assertSee('Writing only from facts you confirmed.');
+            ->assertSee('Writing only from what you confirmed.')
+            ->assertSee('Your site is ready for a look')
+            ->assertSee('Backed by your facts')
+            ->assertSee('Friendly wording')
+            ->assertSee('Needs your check');
     }
 }

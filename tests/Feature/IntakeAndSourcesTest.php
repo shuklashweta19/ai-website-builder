@@ -31,7 +31,7 @@ class IntakeAndSourcesTest extends TestCase
         Queue::fake();
         Storage::fake('local');
 
-        $this->get('/')->assertOk()->assertSee('Share what your business already has');
+        $this->get('/')->assertOk()->assertSee("Let's get your", false)->assertSee('What happens next');
 
         $pdf = UploadedFile::fake()->create('menu.pdf', 200, 'application/pdf');
         $img = UploadedFile::fake()->image('front.jpg', 600, 400);
@@ -128,7 +128,9 @@ class IntakeAndSourcesTest extends TestCase
 
         $this->get(route('projects.sources', $project->token))
             ->assertOk()
-            ->assertSee('bg-rose-600')
+            ->assertSee('Getting to know your business')
+            ->assertSee('Check what we found')
+            ->assertSee('Needs a quick look')
             ->assertSee('Retry');
 
         $statusRes = $this->getJson(route('projects.sources.status', $project->token))
@@ -136,25 +138,36 @@ class IntakeAndSourcesTest extends TestCase
             ->assertJsonPath('sources.0.id', $failed->id);
 
         $errorMsg = $statusRes->json('sources.0.error');
-        $this->assertStringContainsString('Per-minute Gemini rate limit reached (HTTP 429)', $errorMsg);
-        $this->assertSame('Reason: Per-minute Gemini rate limit (RPM/TPM).', $statusRes->json('sources.0.error_reason'));
+        $this->assertSame("We're a little busy right now. Please try again in a minute. Everything you've added is safe.", $errorMsg);
         $this->assertGreaterThanOrEqual(1, $statusRes->json('sources.0.retry_cooldown_seconds'));
 
-        // Daily quota shows plain message, exact reason, and zero cooldown.
-        $daily = Source::create([
+        // Social blocked, unreadable PDF, and generic error all produce jargon-free FriendlyError messages.
+        $social = Source::create([
+            'project_id' => $project->id,
+            'type' => 'social',
+            'label' => 'Instagram',
+            'status' => 'blocked',
+            'error' => 'Instagram blocks automated reading.',
+        ]);
+        $pdf = Source::create([
+            'project_id' => $project->id,
+            'type' => 'pdf',
+            'label' => 'menu.pdf',
+            'status' => 'failed',
+            'error' => 'Uploaded file is empty or unreadable (HTTP 400 JSON error).',
+        ]);
+        $generic = Source::create([
             'project_id' => $project->id,
             'type' => 'website',
-            'label' => 'site.in',
+            'label' => 'weird.in',
             'status' => 'failed',
-            'error' => 'Daily Gemini quota reached. Try again later or switch model.',
+            'error' => 'Unhandled SQLSTATE stack trace exception.',
         ]);
 
-        $this->getJson(route('projects.sources.status', $project->token))
-            ->assertOk()
-            ->assertJsonPath('sources.1.id', $daily->id)
-            ->assertJsonPath('sources.1.error', 'Daily Gemini quota reached. Try again later or switch model.')
-            ->assertJsonPath('sources.1.error_reason', 'Reason: Daily Gemini quota exhausted (not retryable).')
-            ->assertJsonPath('sources.1.retry_cooldown_seconds', 0);
+        $res2 = $this->getJson(route('projects.sources.status', $project->token))->assertOk();
+        $this->assertSame("Instagram doesn't let us read this page. Paste your bio below and we'll use that instead.", $res2->json('sources.1.error'));
+        $this->assertSame("We couldn't read this file clearly. Try a sharper photo or type the details below.", $res2->json('sources.2.error'));
+        $this->assertSame('Something went wrong on our side. Please try again.', $res2->json('sources.3.error'));
     }
 
     public function test_web_search_client_serper_tavily_empty_results_and_disabled_grounding_fallback(): void
@@ -171,7 +184,7 @@ class IntakeAndSourcesTest extends TestCase
             'status' => 'pending',
         ]);
 
-        // 1. Default when search API is unconfigured: fails cleanly without touching Gemini grounding.
+        // 1. Default when search API is unconfigured: quietly skips without failing or touching Gemini grounding.
         config()->set('services.search.provider', null);
         config()->set('services.search.api_key', null);
         config()->set('services.gemini.grounding_fallback', false);
@@ -183,8 +196,9 @@ class IntakeAndSourcesTest extends TestCase
         $reader->read($source);
 
         $source->refresh();
-        $this->assertSame('failed', $source->status);
-        $this->assertStringContainsString('SEARCH_PROVIDER', (string) $source->error);
+        $this->assertSame('ok', $source->status);
+        $this->assertNull($source->error);
+        $this->assertSame('We skipped the online search this time. Adding your website or Google Maps link helps us find more.', $source->ai_response_json['search_note'] ?? null);
         Http::assertNothingSent();
 
         // 2. Configured Tavily returning 0 results marks source "ok" with 0 candidates and a non-error note.

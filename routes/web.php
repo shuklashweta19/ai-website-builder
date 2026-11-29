@@ -21,6 +21,7 @@ Route::post('/p/{token}/sources/{source}/paste', [SourceController::class, 'past
 Route::get('/p/{token}/review', [ReviewController::class, 'index'])->name('projects.review');
 Route::post('/p/{token}/review/extract', [ReviewController::class, 'extractPending'])->name('projects.review.extract');
 Route::post('/p/{token}/review/candidates', [ReviewController::class, 'selectCandidate'])->name('projects.review.candidates');
+Route::post('/p/{token}/review/category', [ReviewController::class, 'confirmCategory'])->name('projects.review.category');
 Route::post('/p/{token}/review/conflicts', [ReviewController::class, 'resolveConflict'])->name('projects.review.conflicts');
 Route::post('/p/{token}/review/menu-items', [ReviewController::class, 'confirmMenuItems'])->name('projects.review.menu-items');
 Route::post('/p/{token}/review/facts', [ReviewController::class, 'storeFact'])->name('projects.review.facts.store');
@@ -38,6 +39,7 @@ Route::get('/p/{token}/preview', [EditorController::class, 'preview'])->name('pr
 Route::post('/p/{token}/editor/recheck', [EditorController::class, 'recheck'])->name('projects.editor.recheck');
 Route::patch('/p/{token}/editor/sections/{section}', [EditorController::class, 'updateSection'])->name('projects.editor.sections.update');
 Route::patch('/p/{token}/editor/sections/{section}/visibility', [EditorController::class, 'toggleVisibility'])->name('projects.editor.sections.visibility');
+Route::patch('/p/{token}/editor/theme', [EditorController::class, 'updateTheme'])->name('projects.editor.theme');
 Route::post('/p/{token}/editor/sections/{section}/regenerate', [EditorController::class, 'regenerateSection'])->name('projects.editor.sections.regenerate');
 Route::post('/p/{token}/editor/sections/{section}/sentences/{index}/confirm', [EditorController::class, 'confirmUnsupportedSentence'])->name('projects.editor.sentences.confirm');
 Route::delete('/p/{token}/editor/sections/{section}/sentences/{index}', [EditorController::class, 'removeSentence'])->name('projects.editor.sentences.remove');

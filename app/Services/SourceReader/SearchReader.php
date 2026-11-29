@@ -123,8 +123,17 @@ class SearchReader
                 $source->update(['ai_response_json' => $decoded]);
             } else {
                 $source->update([
-                    'status' => 'failed',
-                    'error' => 'Web search is not configured. Set SEARCH_PROVIDER (serper or tavily) and SEARCH_API_KEY in .env.',
+                    'raw_text' => 'Online search skipped because web search is not enabled.',
+                    'ai_response_json' => [
+                        'candidates' => [],
+                        'facts' => [],
+                        'menu_items' => [],
+                        '_search_results' => [],
+                        'skipped_search' => true,
+                        'search_note' => 'We skipped the online search this time. Adding your website or Google Maps link helps us find more.',
+                    ],
+                    'status' => 'ok',
+                    'error' => null,
                 ]);
 
                 return;

@@ -1,7 +1,10 @@
-<x-layout.page-shell title="Reading sources" step="sources" :project="$project">
+<x-layout.page-shell title="Getting to know your business" step="sources" :project="$project" :decor="true">
     <div
         x-data="{
             payload: @js($initialPayload),
+            displayedOk: @js($initialPayload['counts']['ok']),
+            displayedReading: @js($initialPayload['counts']['pending'] + $initialPayload['counts']['processing']),
+            displayedIssues: @js($initialPayload['counts']['blocked'] + $initialPayload['counts']['failed']),
             pollTimer: null,
             cooldownTimer: null,
             nowMs: Date.now(),
@@ -19,6 +22,17 @@
                 if (!this.payload.all_done) {
                     this.startPolling();
                 }
+            },
+            animateCounters(counts) {
+                const step = (prop, target) => {
+                    const current = this[prop];
+                    if (current === target) return;
+                    this[prop] = current < target ? current + 1 : current - 1;
+                    setTimeout(() => step(prop, target), 45);
+                };
+                step('displayedOk', counts.ok || 0);
+                step('displayedReading', (counts.pending || 0) + (counts.processing || 0));
+                step('displayedIssues', (counts.blocked || 0) + (counts.failed || 0));
             },
             syncCooldowns() {
                 const now = Date.now();
@@ -60,6 +74,7 @@
                     });
                     if (!res.ok) return;
                     this.payload = await res.json();
+                    this.animateCounters(this.payload.counts || {});
                     this.syncCooldowns();
                     if (this.payload.all_done) {
                         this.stopPolling();
@@ -82,6 +97,7 @@
                     });
                     if (res.ok) {
                         this.payload = await res.json();
+                        this.animateCounters(this.payload.counts || {});
                         this.syncCooldowns();
                         if (!this.payload.all_done) this.startPolling();
                     }
@@ -92,7 +108,7 @@
             async submitPaste(sourceId) {
                 const text = (this.pasteTextById[sourceId] || '').trim();
                 if (text.length < 5) {
-                    this.errorById[sourceId] = 'Please paste at least a few words of real business info.';
+                    this.errorById[sourceId] = 'Please paste at least a few words about your business.';
                     return;
                 }
                 this.busyById[sourceId] = true;
@@ -109,11 +125,12 @@
                     });
                     if (res.ok) {
                         this.payload = await res.json();
+                        this.animateCounters(this.payload.counts || {});
                         this.pasteTextById[sourceId] = '';
                         if (!this.payload.all_done) this.startPolling();
                     } else {
                         const data = await res.json().catch(() => ({}));
-                        this.errorById[sourceId] = data.message || 'Could not save pasted details.';
+                        this.errorById[sourceId] = data.message || 'Could not save what you pasted. Please try again.';
                     }
                 } finally {
                     this.busyById[sourceId] = false;
@@ -124,137 +141,156 @@
                 this.copiedTokenUrl = true;
                 setTimeout(() => { this.copiedTokenUrl = false; }, 2000);
             },
-            badgeClass(status) {
+            badgeClass(status, skipped = false) {
+                if (skipped) {
+                    return 'border border-[#9B5CF6]/30 bg-[#F5F5FF] text-[#6B6A8F]';
+                }
                 return {
-                    pending: 'bg-slate-100 text-fm-muted',
-                    processing: 'bg-fm-primary-soft/70 text-fm-primary',
-                    ok: 'bg-emerald-100 text-emerald-800',
-                    blocked: 'bg-amber-100 text-amber-800',
-                    failed: 'bg-rose-100 text-fm-danger',
-                }[status] || 'bg-slate-100 text-fm-muted';
+                    pending: 'bg-[#F5F5FF] text-[#6B6A8F]',
+                    processing: 'bg-[#4338F0]/15 text-[#4338F0]',
+                    ok: 'bg-[#D7F55C] text-[#1E1B4B]',
+                    blocked: 'bg-[#F59E0B]/20 text-amber-950',
+                    failed: 'bg-[#E11D48]/15 text-[#E11D48]',
+                }[status] || 'bg-[#F5F5FF] text-[#6B6A8F]';
             },
-            badgeLabel(status) {
+            badgeLabel(status, skipped = false) {
+                if (skipped) return 'Skipped';
                 return {
-                    pending: 'Queued',
+                    pending: 'Waiting',
                     processing: 'Reading…',
                     ok: 'Ready',
-                    blocked: 'Blocked',
-                    failed: 'Needs attention',
+                    blocked: 'Needs a quick look',
+                    failed: 'Needs a quick look',
                 }[status] || status;
             }
         }"
-        class="mx-auto max-w-4xl space-y-6"
+        class="space-y-6"
     >
-        <div class="flex flex-col justify-between gap-4 rounded-xl border border-fm-primary/10 bg-fm-surface p-6 shadow-sm sm:flex-row sm:items-center">
-            <div>
-                <p class="text-xs font-bold uppercase tracking-wider text-fm-primary">Project workspace</p>
-                <h1 class="mt-1 text-2xl font-bold text-fm-text">
-                    {{ $project->business_name }}
-                    @if ($project->city)
-                        <span class="font-normal text-fm-muted">· {{ $project->city }}</span>
-                    @endif
-                </h1>
-                <p class="mt-1 text-xs text-fm-muted">
-                    Bookmarkable return link:
-                    <code class="rounded bg-fm-bg px-1.5 py-0.5 text-fm-text">/p/{{ $project->token }}</code>
-                </p>
-            </div>
+        {{-- One big headline + one line of instruction --}}
+        <div class="builder-card p-6 sm:p-8">
+            <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                <div class="min-w-0">
+                    <p class="text-[13px] font-semibold uppercase tracking-wider text-[#4338F0]">{{ $project->business_name }}@if ($project->city) · {{ $project->city }}@endif</p>
+                    <h1 class="mt-1 text-3xl font-extrabold text-[#1E1B4B] sm:text-4xl">
+                        Getting to know your business
+                    </h1>
+                    <p class="mt-1.5 text-base text-[#6B6A8F]">
+                        We're reading everything you shared so your website starts with real facts.
+                    </p>
+                </div>
 
-            <div class="flex flex-wrap items-center gap-2">
-                <button
-                    type="button"
-                    @click="copyProjectLink()"
-                    class="min-h-[40px] rounded-xl border border-fm-text/15 bg-white px-3.5 py-2 text-xs font-semibold text-fm-text hover:bg-fm-bg"
-                >
-                    <span x-show="!copiedTokenUrl">Copy return link</span>
-                    <span x-show="copiedTokenUrl" x-cloak class="text-fm-primary">Copied!</span>
-                </button>
-                <button
-                    type="button"
-                    @click="fetchStatus()"
-                    class="min-h-[40px] rounded-xl border border-fm-primary/25 bg-fm-primary-soft/40 px-3.5 py-2 text-xs font-semibold text-fm-primary hover:bg-fm-primary-soft/70"
-                >
-                    Refresh now
-                </button>
+                <div class="flex shrink-0 flex-wrap items-center gap-2">
+                    <button
+                        type="button"
+                        @click="copyProjectLink()"
+                        title="Copy your private bookmark link to come back later"
+                        class="btn-secondary !min-h-[40px] !text-xs"
+                    >
+                        <span x-show="!copiedTokenUrl">Copy return link</span>
+                        <span x-show="copiedTokenUrl" x-cloak class="text-[#4338F0]">✓ Copied!</span>
+                    </button>
+                    <button
+                        type="button"
+                        @click="fetchStatus()"
+                        title="Check status right now"
+                        aria-label="Refresh reading progress"
+                        class="flex h-10 w-10 items-center justify-center rounded-full border border-[#4338F0]/30 bg-white text-[#4338F0] transition hover:bg-[#F5F5FF]"
+                    >
+                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                            <path d="M23 4v6h-6" />
+                            <path d="M1 20v-6h6" />
+                            <path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15" />
+                        </svg>
+                    </button>
+                </div>
             </div>
         </div>
 
-        <div role="status" aria-live="polite" class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-fm-primary/15 bg-white px-5 py-3.5 text-sm">
-            <div class="flex items-center gap-2.5">
+        {{-- Live Progress Bar with Animated Counters --}}
+        <div role="status" aria-live="polite" class="builder-card flex flex-wrap items-center justify-between gap-4 px-5 py-4">
+            <div class="flex items-center gap-3">
                 <template x-if="!payload.all_done">
-                    <svg class="h-4 w-4 animate-spin text-fm-primary" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
-                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
+                    <svg class="animate-pulse-shape h-8 w-8 shrink-0" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+                        <circle cx="20" cy="20" r="17" fill="#D7F55C" />
+                        <circle cx="20" cy="20" r="9" fill="#4338F0" />
                     </svg>
                 </template>
-                <span class="font-semibold text-fm-text" x-text="payload.all_done ? 'All sources finished processing.' : 'Reading your sources (updating every 2 seconds)…'"></span>
+                <span class="text-sm font-bold text-[#1E1B4B]" x-text="payload.all_done ? 'All finished! Ready for your review.' : 'Reading what you shared — this takes just a moment…'"></span>
             </div>
 
-            <div class="flex flex-wrap items-center gap-2 text-xs font-semibold">
-                <span class="rounded-full bg-emerald-100 px-2.5 py-1 text-emerald-800" x-text="`${payload.counts.ok} ready`"></span>
-                <span x-show="payload.counts.blocked > 0" class="rounded-full bg-amber-100 px-2.5 py-1 text-amber-800" x-text="`${payload.counts.blocked} blocked`"></span>
-                <span x-show="payload.counts.failed > 0" class="rounded-full bg-rose-100 px-2.5 py-1 text-fm-danger" x-text="`${payload.counts.failed} failed`"></span>
-                <span x-show="(payload.counts.pending + payload.counts.processing) > 0" class="rounded-full bg-fm-primary-soft/70 px-2.5 py-1 text-fm-primary" x-text="`${payload.counts.pending + payload.counts.processing} queued/reading`"></span>
+            <div class="flex flex-wrap items-center gap-2 text-[13px] font-semibold">
+                <span class="badge-ready">
+                    <span x-text="displayedOk"></span> ready
+                </span>
+                <span x-show="displayedIssues > 0" class="rounded-full bg-[#F59E0B]/20 px-3 py-1 text-amber-950">
+                    <span x-text="displayedIssues"></span> need a quick look
+                </span>
+                <span x-show="displayedReading > 0" class="rounded-full bg-[#4338F0]/15 px-3 py-1 text-[#4338F0]">
+                    <span x-text="displayedReading"></span> reading
+                </span>
             </div>
         </div>
 
+        {{-- Empty State with Animated SVG --}}
         <template x-if="payload.counts.total === 0">
-            <div class="rounded-xl border border-fm-text/10 bg-white p-8 text-center">
-                <p class="text-sm font-semibold text-fm-text">No sources were added yet.</p>
-                <p class="mt-1 text-xs text-fm-muted">Go back to Start to upload a brochure/menu or add links.</p>
-                <a href="{{ route('projects.create') }}" class="mt-4 inline-flex min-h-[44px] items-center rounded-xl bg-fm-primary px-4 py-2 text-xs font-bold text-white">Start new intake</a>
+            <div class="builder-card flex flex-col items-center p-10 text-center">
+                <svg class="animate-pulse-shape mb-4 h-20 w-20" viewBox="0 0 80 80" fill="none" aria-hidden="true">
+                    <circle cx="40" cy="40" r="32" fill="#D7F55C" fill-opacity="0.6" />
+                    <rect x="22" y="24" width="36" height="32" rx="10" fill="#FFFFFF" stroke="#4338F0" stroke-width="2.5" />
+                    <circle cx="40" cy="40" r="6" fill="#4338F0" />
+                </svg>
+                <h2 class="text-xl font-bold text-[#1E1B4B]">No links or files were shared yet</h2>
+                <p class="mt-1 text-sm text-[#6B6A8F]">Go back to add a menu, photo, or link — or head straight to type details yourself.</p>
             </div>
         </template>
 
-        <div class="space-y-3">
+        {{-- 2-column grid on desktop, 1 column on mobile --}}
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
             <template x-for="source in payload.sources" :key="source.id">
                 <article
-                    :class="source.status === 'blocked' ? 'border-amber-300 bg-amber-50/40' : (source.status === 'failed' ? 'border-fm-danger/30 bg-rose-50/40' : 'border-fm-text/10 bg-white')"
-                    class="rounded-xl border p-5 shadow-sm transition"
+                    :class="source.status === 'blocked' ? '!border-[#F59E0B]/60 bg-amber-50/40' : (source.status === 'failed' ? '!border-[#E11D48]/45 bg-rose-50/40' : '')"
+                    class="builder-card builder-card-hover min-w-0 p-5"
                 >
                     <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
-                        <div class="min-w-0 space-y-1">
+                        <div class="min-w-0 flex-1 space-y-2">
                             <div class="flex flex-wrap items-center gap-2">
-                                <span class="rounded-md bg-fm-bg px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-fm-primary" x-text="source.type"></span>
-                                <h2 class="truncate text-base font-bold text-fm-text" x-text="source.label"></h2>
-                                <span :class="badgeClass(source.status)" class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold">
-                                    <svg x-show="source.status === 'processing'" class="h-3 w-3 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
-                                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
-                                    </svg>
-                                    <span x-text="badgeLabel(source.status)"></span>
+                                <span class="rounded-full bg-[#F5F5FF] px-2.5 py-0.5 text-[12px] font-bold uppercase tracking-wide text-[#4338F0]" x-text="source.type"></span>
+                                <h3 class="truncate text-lg font-bold text-[#1E1B4B]" x-text="source.label"></h3>
+                                <span :class="badgeClass(source.status, source.skipped)" class="inline-flex items-center gap-1.5 rounded-full px-3 py-0.5 text-[13px] font-semibold">
+                                    <span x-show="source.status === 'processing'" class="h-2 w-2 animate-ping rounded-full bg-[#4338F0]"></span>
+                                    <span x-text="badgeLabel(source.status, source.skipped)"></span>
                                 </span>
                             </div>
 
                             <template x-if="source.url">
-                                <p class="truncate text-xs text-fm-muted" x-text="source.url"></p>
+                                <p class="truncate text-[13px] font-semibold text-[#6B6A8F]" x-text="source.url"></p>
                             </template>
 
                             <template x-if="source.status === 'ok'">
-                                <div class="space-y-0.5">
-                                    <p class="text-xs font-medium text-fm-muted">
-                                        Extracted
-                                        <span class="font-bold text-fm-text" x-text="source.facts_count"></span> facts
-                                        <span x-show="source.menu_items_count > 0"> · <span class="font-bold text-fm-text" x-text="source.menu_items_count"></span> menu items</span>
-                                        <span x-show="source.candidates_count > 0"> · <span class="font-bold text-fm-text" x-text="source.candidates_count"></span> candidates</span>
+                                <div class="space-y-1.5">
+                                    <p x-show="!source.skipped" class="text-[13px] font-semibold text-[#6B6A8F]">
+                                        Found
+                                        <span class="font-bold text-[#1E1B4B]" x-text="source.facts_count"></span> facts
+                                        <span x-show="source.menu_items_count > 0"> · <span class="font-bold text-[#1E1B4B]" x-text="source.menu_items_count"></span> menu items</span>
+                                        <span x-show="source.candidates_count > 0"> · <span class="font-bold text-[#1E1B4B]" x-text="source.candidates_count"></span> listings</span>
                                     </p>
                                     <template x-if="source.note">
-                                        <p class="text-xs text-fm-muted" x-text="source.note"></p>
+                                        <p class="rounded-2xl border border-[#9B5CF6]/20 bg-[#F5F5FF] px-3.5 py-2 text-[13px] font-semibold text-[#1E1B4B]" x-text="source.note"></p>
                                     </template>
                                 </div>
                             </template>
 
                             <template x-if="source.error">
                                 <div class="space-y-0.5">
-                                    <p class="text-xs font-medium text-fm-danger" x-text="source.error"></p>
+                                    <p class="text-sm font-semibold leading-relaxed" :class="source.status === 'blocked' ? 'text-amber-950' : 'text-[#E11D48]'" x-text="source.error"></p>
                                     <template x-if="source.error_reason">
-                                        <p class="text-[11px] font-medium text-fm-muted" x-text="source.error_reason"></p>
+                                        <p class="text-[13px] font-semibold text-[#6B6A8F]" x-text="source.error_reason"></p>
                                     </template>
                                 </div>
                             </template>
 
                             <template x-if="source.raw_text_preview">
-                                <p class="mt-2 rounded-lg bg-fm-bg/80 p-2.5 text-xs text-fm-muted" x-text="source.raw_text_preview"></p>
+                                <p class="mt-2 break-words rounded-2xl bg-[#F5F5FF]/85 p-3 text-[13px] font-semibold text-[#6B6A8F]" x-text="source.raw_text_preview"></p>
                             </template>
                         </div>
 
@@ -262,45 +298,44 @@
                             <template x-if="source.status === 'failed'">
                                 <div class="flex items-center gap-2">
                                     <template x-if="cooldownRemaining(source.id) > 0">
-                                        <span
-                                            class="text-[11px] font-medium text-fm-muted"
-                                            x-text="`Cooldown ${cooldownRemaining(source.id)}s`"
-                                        ></span>
+                                        <span class="text-[13px] font-semibold text-[#6B6A8F]" x-text="`Wait ${cooldownRemaining(source.id)}s`"></span>
                                     </template>
                                     <button
                                         type="button"
                                         @click="retrySource(source.id)"
                                         :disabled="busyById[source.id] === true"
-                                        class="min-h-[40px] cursor-pointer rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-rose-700 disabled:cursor-wait disabled:opacity-60"
+                                        class="btn-primary !min-h-[40px] !py-1.5 !pl-4 !pr-2 text-xs"
                                     >
-                                        <span x-text="busyById[source.id] ? 'Retrying…' : 'Retry'"></span>
+                                        <span x-text="busyById[source.id] ? 'Trying…' : 'Retry'"></span>
+                                        <span class="btn-arrow !h-6 !w-6 !text-xs" aria-hidden="true">→</span>
                                     </button>
                                 </div>
                             </template>
                         </div>
                     </div>
 
-                    <template x-if="source.status === 'blocked' || (source.status === 'failed' && (source.type === 'website' || source.type === 'social'))">
-                        <div class="mt-4 rounded-xl border border-fm-text/10 bg-white p-4">
-                            <label :for="`paste-${source.id}`" class="block text-xs font-bold text-fm-text">
-                                Paste text from this page instead
+                    <template x-if="source.status === 'blocked' || (source.status === 'failed' && (source.type === 'website' || source.type === 'social' || source.type === 'pdf' || source.type === 'image'))">
+                        <div class="mt-4 rounded-2xl border border-[#9B5CF6]/20 bg-white p-4">
+                            <label :for="`paste-${source.id}`" class="block text-[13px] font-semibold text-[#1E1B4B]">
+                                <span x-text="source.type === 'social' ? 'Paste your bio or page info below' : 'Or type details from this item'"></span>
                             </label>
                             <textarea
                                 :id="`paste-${source.id}`"
                                 x-model="pasteTextById[source.id]"
                                 rows="3"
                                 placeholder="Paste your bio, services, pricing, address, or phone number here…"
-                                class="mt-2 w-full rounded-xl border border-fm-text/20 px-3 py-2 text-sm text-fm-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-fm-primary"
+                                class="mt-2 w-full rounded-2xl border border-[#9B5CF6]/35 px-3.5 py-2 text-sm text-[#1E1B4B] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#4338F0]"
                             ></textarea>
-                            <p x-show="errorById[source.id]" class="mt-1 text-xs font-medium text-fm-danger" x-text="errorById[source.id]"></p>
+                            <p x-show="errorById[source.id]" class="mt-1 text-[13px] font-semibold text-[#E11D48]" x-text="errorById[source.id]"></p>
                             <div class="mt-2.5 flex justify-end">
                                 <button
                                     type="button"
                                     @click="submitPaste(source.id)"
                                     :disabled="busyById[source.id]"
-                                    class="min-h-[40px] rounded-xl bg-fm-primary px-4 py-2 text-xs font-bold text-white hover:bg-fm-primary/90 disabled:opacity-50"
+                                    class="btn-primary !min-h-[40px] !py-1.5 !pl-4 !pr-2 text-xs"
                                 >
-                                    Save &amp; extract pasted info
+                                    <span>Save details</span>
+                                    <span class="btn-arrow !h-6 !w-6 !text-xs" aria-hidden="true">→</span>
                                 </button>
                             </div>
                         </div>
@@ -309,32 +344,18 @@
             </template>
         </div>
 
-        <div class="flex flex-col items-stretch justify-between gap-3 rounded-xl border border-fm-primary/10 bg-fm-surface p-5 shadow-sm sm:flex-row sm:items-center">
-            <a href="{{ route('projects.create') }}" class="text-xs font-semibold text-fm-muted hover:text-fm-text">
-                ← Start another project
-            </a>
-
-            <div class="flex items-center gap-3">
-                <span x-show="!payload.all_done" class="text-xs text-fm-muted">
-                    Waiting for queued sources (ensure <code class="rounded bg-fm-bg px-1 py-0.5">php artisan queue:work</code> is running).
-                </span>
-                <a
-                    x-show="payload.all_done"
-                    x-cloak
-                    href="{{ route('projects.review', $project->token) }}"
-                    class="inline-flex min-h-[44px] items-center rounded-xl bg-fm-primary px-5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-fm-primary/90"
-                >
-                    Review facts →
-                </a>
-                <button
-                    x-show="!payload.all_done"
-                    type="button"
-                    disabled
-                    class="min-h-[44px] cursor-not-allowed rounded-xl bg-fm-primary/40 px-5 py-2.5 text-xs font-bold text-white"
-                >
-                    Review facts
-                </button>
-            </div>
-        </div>
+        <x-layout.step-footer
+            :backHref="route('projects.create')"
+            backLabel="Back to Start"
+            nextLabel="Check what we found"
+            :nextHref="route('projects.review', $project->token)"
+            nextDisabledExpr="!payload.all_done"
+            nextTooltipExpr="'Still reading your sources — please wait a few seconds.'"
+        >
+            <x-slot:status>
+                <span x-show="!payload.all_done">Next unlocks when reading finishes</span>
+                <span x-show="payload.all_done" x-cloak class="text-[#4338F0]">Ready to review your facts</span>
+            </x-slot:status>
+        </x-layout.step-footer>
     </div>
 </x-layout.page-shell>

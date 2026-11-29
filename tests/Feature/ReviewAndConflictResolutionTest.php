@@ -253,11 +253,14 @@ class ReviewAndConflictResolutionTest extends TestCase
         Fact::create(['project_id' => $project->id, 'source_id' => $imgSource->id, 'field' => 'hours', 'value' => '6am-8pm', 'normalized_value' => '6am-8pm', 'status' => 'unverified']);
         Fact::create(['project_id' => $project->id, 'source_id' => $imgSource->id, 'field' => 'hours', 'value' => '7am-9pm', 'normalized_value' => '7am-9pm', 'status' => 'unverified']);
 
-        // Review page & image preview render
+        // Review page & image preview render with warm copy and no jargon
         $this->get(route('projects.review', $project->token))
             ->assertOk()
-            ->assertSee('Low confidence (45%)')
-            ->assertSee('Live Fact Debate');
+            ->assertSee('Does this look right?')
+            ->assertSee("A few things don't match", false)
+            ->assertSee('Our best guess, you decide')
+            ->assertSee('Needs a quick look (45%)')
+            ->assertDontSee('Live Fact Debate');
 
         $this->get(route('projects.sources.preview', [$project->token, $imgSource->id]))->assertOk();
 
@@ -459,5 +462,109 @@ class ReviewAndConflictResolutionTest extends TestCase
         $pricingSection = $site->sections()->where('type', 'pricing')->firstOrFail();
         $this->assertCount(1, $pricingSection->content_json['items']);
         $this->assertSame('Paneer Tikka', $pricingSection->content_json['items'][0]['name']);
+    }
+
+    public function test_all_review_actions_support_in_place_ajax_json_and_anchor_fallbacks(): void
+    {
+        $project = Project::create(['business_name' => 'No Jump Bistro', 'city' => 'Pune', 'status' => 'review']);
+        $src = Source::create(['project_id' => $project->id, 'type' => 'website', 'label' => 'bistro.in', 'status' => 'ok']);
+
+        $c1 = Candidate::create(['project_id' => $project->id, 'name' => 'No Jump Bistro Pune', 'selected' => false]);
+        Candidate::create(['project_id' => $project->id, 'name' => 'No Jump Bistro Mumbai', 'selected' => false]);
+
+        $facts = [];
+        for ($i = 1; $i <= 10; $i++) {
+            $facts[] = Fact::create([
+                'project_id' => $project->id,
+                'source_id' => $src->id,
+                'field' => 'service',
+                'value' => "Dish Special {$i}",
+                'normalized_value' => "dish special {$i}",
+                'status' => 'unverified',
+            ]);
+        }
+
+        // Rejectable extra fact + conflicting hours
+        $extra = Fact::create([
+            'project_id' => $project->id,
+            'source_id' => $src->id,
+            'field' => 'tagline',
+            'value' => 'Old tagline',
+            'normalized_value' => 'old tagline',
+            'status' => 'unverified',
+        ]);
+        Fact::create(['project_id' => $project->id, 'source_id' => $src->id, 'field' => 'hours', 'value' => '8am-10pm', 'normalized_value' => '8am-10pm', 'status' => 'unverified']);
+        Fact::create(['project_id' => $project->id, 'source_id' => $src->id, 'field' => 'hours', 'value' => '9am-11pm', 'normalized_value' => '9am-11pm', 'status' => 'unverified']);
+
+        $m1 = MenuItem::create(['project_id' => $project->id, 'source_id' => $src->id, 'name' => 'Cold Brew', 'price' => '₹180', 'confirmed' => false]);
+        $m2 = MenuItem::create(['project_id' => $project->id, 'source_id' => $src->id, 'name' => 'Toast', 'price' => '₹120', 'confirmed' => false]);
+
+        // Initial page includes anchor safety net & scroll-margin-top
+        $this->get(route('projects.review', $project->token))
+            ->assertOk()
+            ->assertSee('scroll-mt-24')
+            ->assertSee('review_scroll_y');
+
+        // Confirm 10 facts in a row via AJAX JSON -> no redirect, status confirmed, counts advance
+        foreach ($facts as $idx => $fact) {
+            $this->patchJson(route('projects.review.facts.update', [$project->token, $fact->id]), [
+                'value' => $fact->value,
+            ])->assertOk()
+                ->assertJsonPath('ok', true)
+                ->assertJsonPath('fact.status', 'confirmed')
+                ->assertJsonPath('summary.confirmed_facts_count', $idx + 1)
+                ->assertJsonPath('summary.can_create', false);
+        }
+
+        // Reject fact via JSON
+        $this->deleteJson(route('projects.review.facts.destroy', [$project->token, $extra->id]))
+            ->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('fact.status', 'rejected');
+
+        // Auto-save menu ticks individually via JSON
+        $this->postJson(route('projects.review.menu-items', $project->token), [
+            'items' => [$m1->id => ['name' => 'Cold Brew', 'price' => '₹180', 'confirmed' => 1]],
+        ])->assertOk()->assertJsonPath('summary.confirmed_menu_count', 1);
+
+        $this->postJson(route('projects.review.menu-items', $project->token), [
+            'items' => [$m2->id => ['name' => 'Toast', 'price' => '₹120', 'confirmed' => 1]],
+        ])->assertOk()->assertJsonPath('summary.confirmed_menu_count', 2);
+
+        // Confirm category via JSON
+        $this->postJson(route('projects.review.category', $project->token), [
+            'category' => 'Cafe/Restaurant',
+        ])->assertOk()->assertJsonPath('ok', true)->assertJsonPath('category', 'Cafe/Restaurant');
+
+        // Choose candidate via JSON (still blocked by hours conflict)
+        $this->postJson(route('projects.review.candidates', $project->token), [
+            'candidate_id' => $c1->id,
+        ])->assertOk()->assertJsonPath('summary.needs_candidate_selection', false)->assertJsonPath('summary.can_create', false);
+
+        // Resolve conflict via JSON -> can_create flips to true!
+        $this->postJson(route('projects.review.conflicts', $project->token), [
+            'field' => 'hours',
+            'resolution' => 'choose',
+            'normalized_value' => '8am-10pm',
+        ])->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('summary.unresolved_conflicts_count', 0)
+            ->assertJsonPath('summary.can_create', true);
+
+        // Add custom fact + skip gap via JSON
+        $this->postJson(route('projects.review.facts.store', $project->token), [
+            'field' => 'phone',
+            'value' => '+91 98220 88888',
+        ])->assertOk()->assertJsonPath('fact.field', 'phone');
+
+        $this->postJson(route('projects.review.missing.skip', $project->token), [
+            'field' => 'whatsapp',
+        ])->assertOk()->assertJsonPath('ok', true);
+
+        // Non-JS POST fallback still redirects cleanly with section anchor
+        $this->post(route('projects.review.facts.store', $project->token), [
+            'field' => 'about',
+            'value' => 'Cozy neighborhood coffee house.',
+        ])->assertRedirect(route('projects.review', $project->token).'#facts');
     }
 }

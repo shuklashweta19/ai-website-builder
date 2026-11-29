@@ -1,4 +1,10 @@
 @php
+    $activeThemeKey = $themeKey ?? $site->theme ?? config('themes.default', 'fresh-minimal');
+    $preset = config("themes.presets.{$activeThemeKey}") ?? config('themes.presets.fresh-minimal');
+    $colors = $preset['colors'];
+    $bands = $colors['bands'];
+    $isDark = (bool) ($preset['dark_mode'] ?? false);
+
     $sectionsByType = $sections->keyBy('type');
     $navbar = $sectionsByType->get('navbar')?->content_json ?? [];
     $contact = $sectionsByType->get('contact')?->content_json ?? [];
@@ -25,13 +31,75 @@
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Nunito+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family={{ $preset['google_fonts'] }}&display=swap" rel="stylesheet">
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+
+    <style>
+        .site-theme {
+            --site-bg: {{ $colors['bg'] }};
+            --site-surface: {{ $colors['surface'] }};
+            --site-text: {{ $colors['text'] }};
+            --site-muted: {{ $colors['muted'] }};
+            --site-primary: {{ $colors['primary'] }};
+            --site-primary-soft: {{ $colors['primary_soft'] }};
+            --site-accent: {{ $colors['accent'] }};
+            --site-cta-text: {{ $colors['cta_text'] }};
+            --site-accent-text: {{ $colors['accent_text'] }};
+            --site-border: {{ $colors['border'] }};
+            --site-radius: {{ $preset['radius'] }};
+            --site-btn-radius: {{ $preset['button_radius'] }};
+            --site-font-heading: {!! $preset['heading_font'] !!};
+            --site-font-body: {!! $preset['body_font'] !!};
+            --site-heading-weight: {{ $preset['heading_weight'] }};
+            --site-heading-transform: {{ $preset['heading_transform'] }};
+            background-color: var(--site-bg);
+            color: var(--site-text);
+            font-family: var(--site-font-body);
+            font-weight: 400;
+            font-size: 16px;
+            line-height: 1.6;
+        }
+        .site-theme h1,
+        .site-theme h2,
+        .site-theme h3 {
+            font-family: var(--site-font-heading);
+            font-weight: var(--site-heading-weight);
+            text-transform: var(--site-heading-transform);
+            color: var(--site-text);
+        }
+        .site-theme .site-card {
+            background-color: var(--site-surface);
+            border: 1px solid var(--site-border);
+            border-radius: var(--site-radius);
+        }
+        .site-theme .site-btn {
+            background-color: var(--site-primary);
+            color: var(--site-cta-text);
+            border-radius: var(--site-btn-radius);
+            font-weight: 700;
+        }
+        .site-theme .site-btn-outline {
+            border: 1.5px solid var(--site-primary);
+            color: var(--site-primary);
+            border-radius: var(--site-btn-radius);
+            font-weight: 700;
+        }
+        .site-theme .site-pill {
+            background-color: var(--site-primary-soft);
+            color: {{ $isDark ? '#FACC15' : $colors['text'] }};
+            border-radius: var(--site-btn-radius);
+        }
+        .site-theme .site-accent-pill {
+            background-color: var(--site-accent);
+            color: var(--site-accent-text);
+            border-radius: var(--site-btn-radius);
+        }
+    </style>
 </head>
-<body class="min-h-screen bg-fm-bg font-sans text-fm-text antialiased" x-data="{ lightboxUrl: null, lightboxAlt: '' }">
+<body class="site-theme min-h-screen antialiased" data-theme="{{ $activeThemeKey }}" x-data="{ lightboxUrl: null, lightboxAlt: '' }">
     @if ($trustMode)
-        <div class="bg-fm-text px-4 py-2 text-center text-xs text-white">
+        <div class="bg-[#1E1B4B] px-4 py-2 text-center text-xs text-white">
             <span class="font-bold">Trust Receipts View:</span>
             <span class="ml-2 inline-block rounded bg-emerald-500/30 px-2 py-0.5 text-emerald-200">Green = Verified fact</span>
             <span class="ml-1.5 inline-block rounded bg-amber-500/30 px-2 py-0.5 text-amber-200">Amber = Wording</span>
@@ -41,22 +109,22 @@
 
     {{-- Sticky Navbar --}}
     @if ($sectionsByType->has('navbar'))
-        <header class="sticky top-0 z-30 border-b border-fm-primary/10 bg-fm-surface/90 backdrop-blur">
+        <header style="background-color: {{ $colors['surface'] }}; border-color: {{ $colors['border'] }};" class="sticky top-0 z-30 border-b backdrop-blur">
             <div class="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-4 sm:px-8">
-                <a href="#top" class="font-serif text-2xl font-bold tracking-tight text-fm-primary">
+                <a href="#top" style="font-family: var(--site-font-heading); font-weight: var(--site-heading-weight); color: var(--site-primary); text-transform: var(--site-heading-transform);" class="text-2xl tracking-tight">
                     {{ $navbar['brand_name'] ?? $project->business_name }}
                 </a>
 
-                <nav aria-label="Site navigation" class="hidden items-center gap-6 text-sm font-semibold text-fm-muted md:flex">
+                <nav aria-label="Site navigation" style="color: var(--site-muted);" class="hidden items-center gap-6 text-sm font-semibold md:flex">
                     @foreach (($navbar['links'] ?? []) as $link)
                         @if ($sectionsByType->has(ltrim($link['anchor'] ?? '', '#')))
-                            <a href="{{ $link['anchor'] }}" class="transition hover:text-fm-primary">{{ $link['label'] }}</a>
+                            <a href="{{ $link['anchor'] }}" class="transition hover:opacity-80">{{ $link['label'] }}</a>
                         @endif
                     @endforeach
                 </nav>
 
                 @if (!empty($navbar['cta_label']) && !empty($navbar['cta_href']))
-                    <a href="{{ $navbar['cta_href'] }}" class="inline-flex min-h-[42px] items-center rounded-full bg-fm-primary px-5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-fm-primary/90">
+                    <a href="{{ $navbar['cta_href'] }}" class="site-btn inline-flex min-h-[42px] items-center px-5 py-2 text-xs shadow-sm transition hover:opacity-90">
                         {{ $navbar['cta_label'] }}
                     </a>
                 @endif
@@ -70,11 +138,7 @@
             @php
                 $content = is_array($section->content_json) ? $section->content_json : [];
                 $sentences = is_array($content['sentences'] ?? null) ? $content['sentences'] : [];
-                $bandBg = match ($bandIndex % 3) {
-                    0 => 'bg-fm-bg',
-                    1 => 'bg-white',
-                    default => 'bg-fm-primary-soft/35',
-                };
+                $bandColor = $bands[$bandIndex % count($bands)];
             @endphp
 
             @if ($section->type === 'hero')
@@ -107,22 +171,25 @@
                         $heroSentences[] = $s;
                     }
                 @endphp
-                <section class="relative overflow-hidden py-20 sm:py-24 {{ $hasHeroPhoto ? 'bg-fm-surface' : 'bg-gradient-to-br from-fm-primary-soft/80 via-fm-bg to-fm-accent/25' }}">
+                <section
+                    class="relative overflow-hidden py-20 sm:py-24"
+                    style="background: {{ $hasHeroPhoto ? $colors['surface'] : "linear-gradient(145deg, {$colors['primary_soft']} 0%, {$colors['bg']} 60%, {$colors['accent']}22 100%)" }};"
+                >
                     <div class="mx-auto max-w-6xl px-5 sm:px-8">
                         @if ($hasHeroPhoto)
                             <div class="grid items-center gap-10 lg:grid-cols-12">
                                 <div class="space-y-5 lg:col-span-6">
                                     @if ($project->city)
-                                        <span class="inline-block rounded-full bg-fm-accent/35 px-3.5 py-1 text-xs font-bold text-fm-text">{{ $project->city }}</span>
+                                        <span class="site-accent-pill inline-block px-3.5 py-1 text-xs font-bold">{{ $project->city }}</span>
                                     @endif
-                                    <h1 class="font-serif text-4xl font-bold leading-tight text-fm-text sm:text-5xl">
+                                    <h1 class="text-4xl leading-tight sm:text-5xl">
                                         {{ $heroHeadline }}
                                     </h1>
                                     @if ($showHeroTagline)
-                                        <p class="text-lg text-fm-muted">{{ $heroTagline }}</p>
+                                        <p style="color: var(--site-muted);" class="text-lg">{{ $heroTagline }}</p>
                                     @endif
                                     @if ($heroSentences !== [])
-                                        <p class="space-x-1 text-base leading-relaxed text-fm-text/90">
+                                        <p class="space-x-1 text-base leading-relaxed">
                                             @foreach ($heroSentences as $s)
                                                 <x-site.trust-sentence :sentence="$s" :usableFacts="$usableFacts" :trustMode="$trustMode" />
                                             @endforeach
@@ -130,7 +197,7 @@
                                     @endif
                                     @if (!empty($content['cta_label']) && !empty($content['cta_href']))
                                         <div class="pt-2">
-                                            <a href="{{ $content['cta_href'] }}" class="inline-flex min-h-[48px] items-center rounded-full bg-fm-primary px-7 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-fm-primary/90">
+                                            <a href="{{ $content['cta_href'] }}" class="site-btn inline-flex min-h-[48px] items-center px-7 py-3 text-sm shadow-sm transition hover:opacity-90">
                                                 {{ $content['cta_label'] }}
                                             </a>
                                         </div>
@@ -140,23 +207,24 @@
                                     <img
                                         src="{{ $mediaUrl((int) $heroImageId) }}"
                                         alt="{{ $businessDisplayName }}"
-                                        class="max-h-[420px] w-full rounded-[24px] object-cover shadow-md"
+                                        style="border-radius: var(--site-radius);"
+                                        class="max-h-[420px] w-full object-cover shadow-md"
                                     >
                                 </div>
                             </div>
                         @else
                             <div class="mx-auto max-w-3xl space-y-5 text-center">
                                 @if ($project->city)
-                                    <span class="inline-block rounded-full bg-white/90 px-4 py-1 text-xs font-bold text-fm-primary shadow-sm">{{ $project->city }}</span>
+                                    <span class="site-pill inline-block px-4 py-1 text-xs font-bold shadow-sm">{{ $project->city }}</span>
                                 @endif
-                                <h1 class="font-serif text-4xl font-bold leading-tight text-fm-text sm:text-6xl">
+                                <h1 class="text-4xl leading-tight sm:text-6xl">
                                     {{ $heroHeadline }}
                                 </h1>
                                 @if ($showHeroTagline)
-                                    <p class="text-lg text-fm-muted sm:text-xl">{{ $heroTagline }}</p>
+                                    <p style="color: var(--site-muted);" class="text-lg sm:text-xl">{{ $heroTagline }}</p>
                                 @endif
                                 @if ($heroSentences !== [])
-                                    <p class="space-x-1 text-base leading-relaxed text-fm-text/90">
+                                    <p class="space-x-1 text-base leading-relaxed">
                                         @foreach ($heroSentences as $s)
                                             <x-site.trust-sentence :sentence="$s" :usableFacts="$usableFacts" :trustMode="$trustMode" />
                                         @endforeach
@@ -164,7 +232,7 @@
                                 @endif
                                 @if (!empty($content['cta_label']) && !empty($content['cta_href']))
                                     <div class="pt-2">
-                                        <a href="{{ $content['cta_href'] }}" class="inline-flex min-h-[48px] items-center rounded-full bg-fm-primary px-7 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-fm-primary/90">
+                                        <a href="{{ $content['cta_href'] }}" class="site-btn inline-flex min-h-[48px] items-center px-7 py-3 text-sm shadow-sm transition hover:opacity-90">
                                             {{ $content['cta_label'] }}
                                         </a>
                                     </div>
@@ -176,16 +244,16 @@
 
             @elseif ($section->type === 'about')
                 @php $bandIndex++; @endphp
-                <section id="about" class="{{ $bandBg }} py-20 sm:py-24">
+                <section id="about" style="background-color: {{ $bandColor }};" class="py-20 sm:py-24">
                     <div class="mx-auto grid max-w-6xl gap-8 px-5 sm:px-8 md:grid-cols-12 md:items-start">
                         <div class="md:col-span-4">
-                            <p class="text-xs font-bold uppercase tracking-widest text-fm-primary">Story</p>
-                            <h2 class="mt-2 font-serif text-3xl font-bold text-fm-text sm:text-4xl">
+                            <p style="color: var(--site-primary);" class="text-xs font-bold uppercase tracking-widest">Story</p>
+                            <h2 class="mt-2 text-3xl sm:text-4xl">
                                 {{ $content['heading'] ?? 'About us' }}
                             </h2>
                         </div>
-                        <div class="rounded-[24px] bg-white p-7 shadow-sm md:col-span-8 sm:p-9">
-                            <p class="space-x-1 text-base leading-relaxed text-fm-text/90">
+                        <div class="site-card p-7 shadow-sm md:col-span-8 sm:p-9">
+                            <p class="space-x-1 text-base leading-relaxed">
                                 @foreach ($sentences as $s)
                                     <x-site.trust-sentence :sentence="$s" :usableFacts="$usableFacts" :trustMode="$trustMode" />
                                 @endforeach
@@ -196,15 +264,15 @@
 
             @elseif ($section->type === 'services')
                 @php $bandIndex++; @endphp
-                <section id="services" class="{{ $bandBg }} py-20 sm:py-24">
+                <section id="services" style="background-color: {{ $bandColor }};" class="py-20 sm:py-24">
                     <div class="mx-auto max-w-6xl px-5 sm:px-8">
                         <div class="max-w-2xl">
-                            <p class="text-xs font-bold uppercase tracking-widest text-fm-primary">What we offer</p>
-                            <h2 class="mt-2 font-serif text-3xl font-bold text-fm-text sm:text-4xl">
+                            <p style="color: var(--site-primary);" class="text-xs font-bold uppercase tracking-widest">What we offer</p>
+                            <h2 class="mt-2 text-3xl sm:text-4xl">
                                 {{ $content['heading'] ?? 'Services' }}
                             </h2>
                             @if ($sentences !== [])
-                                <p class="mt-3 space-x-1 text-sm leading-relaxed text-fm-muted">
+                                <p style="color: var(--site-muted);" class="mt-3 space-x-1 text-sm leading-relaxed">
                                     @foreach ($sentences as $s)
                                         <x-site.trust-sentence :sentence="$s" :usableFacts="$usableFacts" :trustMode="$trustMode" />
                                     @endforeach
@@ -215,15 +283,15 @@
                         @if (!empty($content['items']))
                             <div class="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                                 @foreach ($content['items'] as $item)
-                                    <div class="rounded-[24px] border border-fm-primary/10 bg-white p-6 shadow-sm transition hover:border-fm-accent">
+                                    <div class="site-card p-6 shadow-sm transition">
                                         <div class="flex items-start justify-between gap-2">
-                                            <h3 class="font-serif text-xl font-bold text-fm-text">{{ $item['name'] ?? '' }}</h3>
+                                            <h3 class="text-xl">{{ $item['name'] ?? '' }}</h3>
                                             @if (!empty($item['price']))
-                                                <span class="shrink-0 rounded-full bg-fm-primary-soft px-3 py-1 text-xs font-bold text-fm-primary">{{ $item['price'] }}</span>
+                                                <span class="site-pill shrink-0 px-3 py-1 text-xs font-bold">{{ $item['price'] }}</span>
                                             @endif
                                         </div>
                                         @if (!empty($item['description']))
-                                            <p class="mt-2 text-sm text-fm-muted">{{ $item['description'] }}</p>
+                                            <p style="color: var(--site-muted);" class="mt-2 text-sm">{{ $item['description'] }}</p>
                                         @endif
                                     </div>
                                 @endforeach
@@ -234,30 +302,30 @@
 
             @elseif ($section->type === 'pricing')
                 @php $bandIndex++; @endphp
-                <section id="pricing" class="{{ $bandBg }} py-20 sm:py-24">
+                <section id="pricing" style="background-color: {{ $bandColor }};" class="py-20 sm:py-24">
                     <div class="mx-auto max-w-4xl px-5 sm:px-8">
-                        <p class="text-xs font-bold uppercase tracking-widest text-fm-primary">Menu &amp; Rates</p>
-                        <h2 class="mt-2 font-serif text-3xl font-bold text-fm-text sm:text-4xl">
+                        <p style="color: var(--site-primary);" class="text-xs font-bold uppercase tracking-widest">Menu &amp; Rates</p>
+                        <h2 class="mt-2 text-3xl sm:text-4xl">
                             {{ $content['heading'] ?? 'Menu & Pricing' }}
                         </h2>
                         @if ($sentences !== [])
-                            <p class="mt-3 space-x-1 text-sm text-fm-muted">
+                            <p style="color: var(--site-muted);" class="mt-3 space-x-1 text-sm leading-relaxed">
                                 @foreach ($sentences as $s)
                                     <x-site.trust-sentence :sentence="$s" :usableFacts="$usableFacts" :trustMode="$trustMode" />
                                 @endforeach
                             </p>
                         @endif
 
-                        <div class="mt-8 divide-y divide-fm-text/10 rounded-[24px] border border-fm-primary/10 bg-white p-6 shadow-sm sm:p-8">
+                        <div style="border-color: var(--site-border);" class="site-card mt-8 divide-y p-6 shadow-sm sm:p-8">
                             @foreach (($content['items'] ?? []) as $item)
                                 <div class="flex items-start justify-between gap-4 py-4 first:pt-0 last:pb-0">
                                     <div>
-                                        <p class="text-base font-bold text-fm-text">{{ $item['name'] ?? '' }}</p>
+                                        <p class="text-base font-bold">{{ $item['name'] ?? '' }}</p>
                                         @if (!empty($item['description']))
-                                            <p class="mt-0.5 text-xs text-fm-muted">{{ $item['description'] }}</p>
+                                            <p style="color: var(--site-muted);" class="mt-0.5 text-xs">{{ $item['description'] }}</p>
                                         @endif
                                     </div>
-                                    <span class="shrink-0 rounded-full bg-fm-primary-soft/60 px-3.5 py-1 text-sm font-bold text-fm-primary">
+                                    <span class="site-pill shrink-0 px-3.5 py-1 text-sm font-bold">
                                         {{ $item['price'] ?? '' }}
                                     </span>
                                 </div>
@@ -268,10 +336,10 @@
 
             @elseif ($section->type === 'gallery')
                 @php $bandIndex++; @endphp
-                <section id="gallery" class="{{ $bandBg }} py-20 sm:py-24">
+                <section id="gallery" style="background-color: {{ $bandColor }};" class="py-20 sm:py-24">
                     <div class="mx-auto max-w-6xl px-5 sm:px-8">
-                        <p class="text-xs font-bold uppercase tracking-widest text-fm-primary">Photos</p>
-                        <h2 class="mt-2 font-serif text-3xl font-bold text-fm-text sm:text-4xl">
+                        <p style="color: var(--site-primary);" class="text-xs font-bold uppercase tracking-widest">Photos</p>
+                        <h2 class="mt-2 text-3xl sm:text-4xl">
                             {{ $content['heading'] ?? 'Gallery' }}
                         </h2>
                         <div class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -281,7 +349,7 @@
                                     <button
                                         type="button"
                                         @click="lightboxUrl = @js($imgUrl); lightboxAlt = @js($imagesById->get($imgId)->label)"
-                                        class="overflow-hidden rounded-[24px] bg-white shadow-sm transition hover:opacity-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-fm-primary"
+                                        class="site-card overflow-hidden shadow-sm transition hover:opacity-95"
                                     >
                                         <img src="{{ $imgUrl }}" alt="{{ $imagesById->get($imgId)->label }}" class="h-64 w-full object-cover">
                                     </button>
@@ -293,16 +361,16 @@
 
             @elseif ($section->type === 'hours_location')
                 @php $bandIndex++; @endphp
-                <section id="hours_location" class="{{ $bandBg }} py-20 sm:py-24">
+                <section id="hours_location" style="background-color: {{ $bandColor }};" class="py-20 sm:py-24">
                     <div class="mx-auto max-w-6xl px-5 sm:px-8">
-                        <div class="grid gap-6 rounded-[24px] border border-fm-primary/10 bg-white p-7 shadow-sm md:grid-cols-2 sm:p-10">
+                        <div class="site-card grid gap-6 p-7 shadow-sm md:grid-cols-2 sm:p-10">
                             <div>
-                                <p class="text-xs font-bold uppercase tracking-widest text-fm-primary">Visit</p>
-                                <h2 class="mt-2 font-serif text-3xl font-bold text-fm-text">
+                                <p style="color: var(--site-primary);" class="text-xs font-bold uppercase tracking-widest">Visit</p>
+                                <h2 class="mt-2 text-3xl">
                                     {{ $content['heading'] ?? 'Hours & Location' }}
                                 </h2>
                                 @if ($sentences !== [])
-                                    <p class="mt-3 space-x-1 text-sm text-fm-muted">
+                                    <p style="color: var(--site-muted);" class="mt-3 space-x-1 text-sm">
                                         @foreach ($sentences as $s)
                                             <x-site.trust-sentence :sentence="$s" :usableFacts="$usableFacts" :trustMode="$trustMode" />
                                         @endforeach
@@ -313,19 +381,19 @@
                             <div class="space-y-4 text-sm">
                                 @if (!empty($content['hours']))
                                     <div>
-                                        <p class="text-xs font-bold uppercase text-fm-muted">Hours</p>
-                                        <p class="mt-1 font-semibold text-fm-text">{{ $content['hours'] }}</p>
+                                        <p style="color: var(--site-muted);" class="text-xs font-bold uppercase">Hours</p>
+                                        <p class="mt-1 font-semibold">{{ $content['hours'] }}</p>
                                     </div>
                                 @endif
                                 @if (!empty($content['address']))
                                     <div>
-                                        <p class="text-xs font-bold uppercase text-fm-muted">Address</p>
-                                        <p class="mt-1 font-semibold text-fm-text">{{ $content['address'] }}</p>
+                                        <p style="color: var(--site-muted);" class="text-xs font-bold uppercase">Address</p>
+                                        <p class="mt-1 font-semibold">{{ $content['address'] }}</p>
                                         <a
                                             href="https://www.google.com/maps/search/?api=1&query={{ urlencode($content['address']) }}"
                                             target="_blank"
                                             rel="noopener noreferrer"
-                                            class="mt-3 inline-flex min-h-[40px] items-center rounded-full border border-fm-primary px-4 py-1.5 text-xs font-bold text-fm-primary transition hover:bg-fm-primary-soft/50"
+                                            class="site-btn-outline mt-3 inline-flex min-h-[40px] items-center px-4 py-1.5 text-xs transition hover:opacity-85"
                                         >
                                             Open in Maps →
                                         </a>
@@ -338,14 +406,14 @@
 
             @elseif ($section->type === 'contact')
                 @php $bandIndex++; @endphp
-                <section id="contact" class="{{ $bandBg }} py-20 sm:py-24">
+                <section id="contact" style="background-color: {{ $bandColor }};" class="py-20 sm:py-24">
                     <div class="mx-auto max-w-4xl px-5 text-center sm:px-8">
-                        <p class="text-xs font-bold uppercase tracking-widest text-fm-primary">Get in touch</p>
-                        <h2 class="mt-2 font-serif text-3xl font-bold text-fm-text sm:text-4xl">
+                        <p style="color: var(--site-primary);" class="text-xs font-bold uppercase tracking-widest">Get in touch</p>
+                        <h2 class="mt-2 text-3xl sm:text-4xl">
                             {{ $content['heading'] ?? 'Contact' }}
                         </h2>
                         @if ($sentences !== [])
-                            <p class="mt-3 space-x-1 text-sm text-fm-muted">
+                            <p style="color: var(--site-muted);" class="mt-3 space-x-1 text-sm">
                                 @foreach ($sentences as $s)
                                     <x-site.trust-sentence :sentence="$s" :usableFacts="$usableFacts" :trustMode="$trustMode" />
                                 @endforeach
@@ -354,33 +422,33 @@
 
                         <div class="mt-8 grid gap-4 sm:grid-cols-2">
                             @if (!empty($content['phone']))
-                                <a href="tel:{{ preg_replace('/\s+/', '', $content['phone']) }}" class="rounded-[24px] border border-fm-primary/15 bg-white p-5 shadow-sm transition hover:border-fm-primary">
-                                    <p class="text-xs font-bold uppercase text-fm-muted">Phone</p>
-                                    <p class="mt-1 text-base font-bold text-fm-primary">{{ $content['phone'] }}</p>
+                                <a href="tel:{{ preg_replace('/\s+/', '', $content['phone']) }}" class="site-card p-5 shadow-sm transition hover:opacity-95">
+                                    <p style="color: var(--site-muted);" class="text-xs font-bold uppercase">Phone</p>
+                                    <p style="color: var(--site-primary);" class="mt-1 text-base font-bold">{{ $content['phone'] }}</p>
                                 </a>
                             @endif
                             @if (!empty($content['whatsapp']))
-                                <a href="https://wa.me/{{ preg_replace('/\D+/', '', $content['whatsapp']) }}" target="_blank" rel="noopener noreferrer" class="rounded-[24px] border border-fm-primary/15 bg-white p-5 shadow-sm transition hover:border-fm-primary">
-                                    <p class="text-xs font-bold uppercase text-fm-muted">WhatsApp</p>
-                                    <p class="mt-1 text-base font-bold text-fm-primary">{{ $content['whatsapp'] }}</p>
+                                <a href="https://wa.me/{{ preg_replace('/\D+/', '', $content['whatsapp']) }}" target="_blank" rel="noopener noreferrer" class="site-card p-5 shadow-sm transition hover:opacity-95">
+                                    <p style="color: var(--site-muted);" class="text-xs font-bold uppercase">WhatsApp</p>
+                                    <p style="color: var(--site-primary);" class="mt-1 text-base font-bold">{{ $content['whatsapp'] }}</p>
                                 </a>
                             @endif
                             @if (!empty($content['email']))
-                                <a href="mailto:{{ $content['email'] }}" class="rounded-[24px] border border-fm-primary/15 bg-white p-5 shadow-sm transition hover:border-fm-primary">
-                                    <p class="text-xs font-bold uppercase text-fm-muted">Email</p>
-                                    <p class="mt-1 text-base font-bold text-fm-primary">{{ $content['email'] }}</p>
+                                <a href="mailto:{{ $content['email'] }}" class="site-card p-5 shadow-sm transition hover:opacity-95">
+                                    <p style="color: var(--site-muted);" class="text-xs font-bold uppercase">Email</p>
+                                    <p style="color: var(--site-primary);" class="mt-1 text-base font-bold">{{ $content['email'] }}</p>
                                 </a>
                             @endif
                             @if (!empty($content['instagram']) || !empty($content['facebook']) || !empty($content['website']))
-                                <div class="flex flex-wrap items-center justify-center gap-3 rounded-[24px] border border-fm-primary/15 bg-white p-5 shadow-sm">
+                                <div class="site-card flex flex-wrap items-center justify-center gap-3 p-5 shadow-sm">
                                     @if (!empty($content['website']))
-                                        <a href="{{ $content['website'] }}" target="_blank" rel="noopener noreferrer" class="rounded-full bg-fm-bg px-4 py-1.5 text-xs font-bold text-fm-primary">Website</a>
+                                        <a href="{{ $content['website'] }}" target="_blank" rel="noopener noreferrer" class="site-pill px-4 py-1.5 text-xs font-bold">Website</a>
                                     @endif
                                     @if (!empty($content['instagram']))
-                                        <a href="{{ $content['instagram'] }}" target="_blank" rel="noopener noreferrer" class="rounded-full bg-fm-accent/25 px-4 py-1.5 text-xs font-bold text-fm-text">Instagram</a>
+                                        <a href="{{ $content['instagram'] }}" target="_blank" rel="noopener noreferrer" class="site-accent-pill px-4 py-1.5 text-xs font-bold">Instagram</a>
                                     @endif
                                     @if (!empty($content['facebook']))
-                                        <a href="{{ $content['facebook'] }}" target="_blank" rel="noopener noreferrer" class="rounded-full bg-fm-primary-soft/60 px-4 py-1.5 text-xs font-bold text-fm-primary">Facebook</a>
+                                        <a href="{{ $content['facebook'] }}" target="_blank" rel="noopener noreferrer" class="site-pill px-4 py-1.5 text-xs font-bold">Facebook</a>
                                     @endif
                                 </div>
                             @endif
@@ -390,14 +458,14 @@
 
             @elseif ($section->type === 'testimonials')
                 @php $bandIndex++; @endphp
-                <section id="testimonials" class="{{ $bandBg }} py-20 sm:py-24">
+                <section id="testimonials" style="background-color: {{ $bandColor }};" class="py-20 sm:py-24">
                     <div class="mx-auto max-w-5xl px-5 sm:px-8">
-                        <h2 class="font-serif text-3xl font-bold text-fm-text sm:text-4xl">
+                        <h2 class="text-3xl sm:text-4xl">
                             {{ $content['heading'] ?? 'Customer words' }}
                         </h2>
                         <div class="mt-8 grid gap-5 md:grid-cols-2">
                             @foreach (($content['items'] ?? []) as $t)
-                                <blockquote class="rounded-[24px] bg-white p-6 text-sm italic text-fm-text shadow-sm">
+                                <blockquote class="site-card p-6 text-sm italic shadow-sm">
                                     “{{ $t['quote'] ?? '' }}”
                                 </blockquote>
                             @endforeach
@@ -414,8 +482,8 @@
         $footerName = $footerSection['business_name'] ?? $businessDisplayName;
         $footerUpdated = $footerSection['last_updated'] ?? ($site->published_at?->format('M j, Y') ?? now()->format('M j, Y'));
     @endphp
-    <footer class="border-t border-fm-primary/10 bg-white py-10 text-center text-xs text-fm-muted">
-        <p class="font-serif text-lg font-bold text-fm-text">{{ $footerName }}</p>
+    <footer style="background-color: var(--site-surface); border-color: var(--site-border); color: var(--site-muted);" class="border-t py-10 text-center text-xs">
+        <p style="font-family: var(--site-font-heading); font-weight: var(--site-heading-weight); color: var(--site-text);" class="text-lg">{{ $footerName }}</p>
         <p class="mt-1">Last updated {{ $footerUpdated }}</p>
     </footer>
 
@@ -423,7 +491,7 @@
     @if ($phone)
         <a
             href="tel:{{ preg_replace('/\s+/', '', $phone) }}"
-            class="fixed bottom-5 right-5 z-40 inline-flex min-h-[48px] items-center gap-2 rounded-full bg-fm-primary px-5 py-3 text-sm font-bold text-white shadow-lg ring-4 ring-fm-accent/40 md:hidden"
+            class="site-accent-pill fixed bottom-5 right-5 z-40 inline-flex min-h-[48px] items-center gap-2 px-5 py-3 text-sm font-bold shadow-lg ring-4 ring-white/80 transition hover:opacity-95 md:hidden"
         >
             Call now
         </a>
@@ -438,8 +506,8 @@
         class="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
     >
         <div class="relative max-w-3xl">
-            <button type="button" @click="lightboxUrl = null" class="absolute -top-10 right-0 rounded-full bg-white/90 px-3 py-1 text-xs font-bold text-fm-text">Close</button>
-            <img :src="lightboxUrl" :alt="lightboxAlt" class="max-h-[82vh] rounded-[24px] object-contain">
+            <button type="button" @click="lightboxUrl = null" class="absolute -top-10 right-0 rounded-full bg-white/90 px-3 py-1 text-xs font-bold text-[#1E1B4B]">Close</button>
+            <img :src="lightboxUrl" :alt="lightboxAlt" style="border-radius: var(--site-radius);" class="max-h-[82vh] object-contain">
         </div>
     </div>
 </body>

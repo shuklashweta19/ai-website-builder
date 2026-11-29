@@ -79,11 +79,12 @@ class SiteGenerator
 
         $site = DB::transaction(function () use ($project, $decoded, $facts, $menuItems, $galleryImages, $allowedSections): Site {
             $site = $project->site()->first();
+            $suggestedTheme = app(BusinessCategoryDetector::class)->suggestPreset($project);
             if (! $site) {
                 $site = Site::create([
                     'project_id' => $project->id,
                     'slug' => $this->uniqueSlug($project->business_name, $project->id),
-                    'theme' => 'fresh-minimal',
+                    'theme' => $suggestedTheme,
                     'published_at' => null,
                     'trust_score' => null,
                 ]);

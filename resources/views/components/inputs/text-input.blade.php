@@ -18,16 +18,16 @@
 @endphp
 
 <div class="flex flex-col gap-1.5">
-    <label for="{{ $inputId }}" class="text-sm font-semibold text-fm-text">
+    <label for="{{ $inputId }}" class="text-[13px] font-semibold text-[#1E1B4B]">
         {{ $label }}
         @if ($required)
-            <span class="text-fm-danger" aria-hidden="true">*</span>
+            <span class="text-[#E11D48]" aria-hidden="true">*</span>
             <span class="sr-only">(required)</span>
         @endif
     </label>
 
     @if ($hint)
-        <p id="{{ $hintId }}" class="text-xs text-fm-muted">{{ $hint }}</p>
+        <p id="{{ $hintId }}" class="text-[13px] font-semibold text-[#6B6A8F]">{{ $hint }}</p>
     @endif
 
     <input
@@ -41,12 +41,12 @@
         @if ($describedBy) aria-describedby="{{ $describedBy }}" @endif
         @if ($errors->has($name)) aria-invalid="true" @endif
         {{ $attributes->merge([
-            'class' => 'fm-control min-h-[48px] w-full rounded-xl border bg-white px-3.5 py-2.5 text-base text-fm-text placeholder:text-fm-muted/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-fm-primary ' . ($errors->has($name) ? 'border-fm-danger bg-rose-50/40' : 'border-fm-text/20')
+            'class' => 'fm-control min-h-[48px] w-full rounded-2xl border bg-white px-4 py-2.5 text-base text-[#1E1B4B] placeholder:text-[#6B6A8F]/65 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#4338F0] ' . ($errors->has($name) ? 'border-[#E11D48] bg-rose-50/40' : 'border-[#9B5CF6]/35')
         ]) }}
     >
 
     @error($name)
-        <p id="{{ $errorId }}" class="flex items-center gap-1.5 text-xs font-medium text-fm-danger">
+        <p id="{{ $errorId }}" class="flex items-center gap-1.5 text-[13px] font-semibold text-[#E11D48]">
             <span aria-hidden="true">!</span>
             <span>{{ $message }}</span>
         </p>

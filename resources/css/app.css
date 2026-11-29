@@ -2,16 +2,241 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+    --bg: #F5F5FF;
+    --surface: #FFFFFF;
+    --text: #1E1B4B;
+    --muted: #6B6A8F;
+    --primary: #4338F0;
+    --primary-dark: #322AC0;
+    --highlight: #D7F55C;
+    --secondary: #9B5CF6;
+    --pink: #F9A8D4;
+    --warn: #F59E0B;
+    --danger: #E11D48;
+    --radius: 20px;
+    --pill: 999px;
+}
+
 @layer base {
     html {
         font-family: 'Nunito Sans', ui-sans-serif, system-ui, sans-serif;
-        color: #1F2D2A;
-        background-color: #F7FAF7;
+        color: var(--text);
+        background-color: var(--bg);
+        font-size: 16px;
+        line-height: 1.6;
+    }
+
+    body.builder-bg {
+        background-color: var(--bg);
+        background-image:
+            radial-gradient(circle at 8% 4%, rgba(67, 56, 240, 0.14) 0%, rgba(67, 56, 240, 0) 42%),
+            radial-gradient(circle at 92% 94%, rgba(215, 245, 92, 0.24) 0%, rgba(215, 245, 92, 0) 40%);
+        background-attachment: fixed;
+        color: var(--text);
+        font-family: 'Nunito Sans', ui-sans-serif, system-ui, sans-serif;
+        font-weight: 400;
+        font-size: 1rem;
+        line-height: 1.6;
+    }
+
+    h1, h2 {
+        font-family: 'Bricolage Grotesque', 'Nunito Sans', sans-serif;
+        font-weight: 800;
+        letter-spacing: -0.025em;
+        color: var(--text);
+    }
+
+    h3 {
+        font-family: 'Bricolage Grotesque', 'Nunito Sans', sans-serif;
+        font-weight: 700;
+        letter-spacing: -0.015em;
+        color: var(--text);
+    }
+
+    p {
+        font-family: 'Nunito Sans', ui-sans-serif, system-ui, sans-serif;
+        font-weight: 400;
+        line-height: 1.6;
+    }
+
+    label, caption, .builder-meta {
+        font-family: 'Nunito Sans', ui-sans-serif, system-ui, sans-serif;
+        font-weight: 600;
+        font-size: 13px;
     }
 
     input.fm-control:user-invalid,
     textarea.fm-control:user-invalid {
-        border-color: #E11D48;
+        border-color: var(--danger);
         background-color: #FFF1F2;
+    }
+}
+
+@layer components {
+    .builder-card {
+        background-color: var(--surface);
+        border-radius: var(--radius);
+        border: 1px solid rgba(155, 92, 246, 0.24);
+        box-shadow: 0 10px 30px -12px rgba(67, 56, 240, 0.16);
+        transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+    }
+
+    .builder-card-hover:hover {
+        transform: translateY(-2px) rotate(-0.35deg);
+        border-color: rgba(67, 56, 240, 0.45);
+        box-shadow: 0 16px 34px -12px rgba(67, 56, 240, 0.22);
+    }
+
+    .btn-primary {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.65rem;
+        min-height: 46px;
+        padding: 0.55rem 0.65rem 0.55rem 1.25rem;
+        border-radius: var(--pill);
+        background-color: var(--primary);
+        color: #FFFFFF;
+        font-family: 'Nunito Sans', sans-serif;
+        font-weight: 700;
+        font-size: 0.9375rem;
+        box-shadow: 0 8px 20px -6px rgba(67, 56, 240, 0.45);
+        transition: transform 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+        background-color: var(--primary-dark);
+        transform: translateY(-2px);
+        box-shadow: 0 12px 24px -6px rgba(67, 56, 240, 0.55);
+    }
+
+    .btn-primary:active:not(:disabled) {
+        transform: translateY(1px) scale(0.985);
+    }
+
+    .btn-primary:disabled {
+        opacity: 0.48;
+        cursor: not-allowed;
+        box-shadow: none;
+    }
+
+    .btn-primary .btn-arrow {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 1.85rem;
+        height: 1.85rem;
+        border-radius: var(--pill);
+        background-color: var(--highlight);
+        color: var(--text);
+        font-weight: 800;
+        font-size: 0.9rem;
+        flex-shrink: 0;
+        transition: transform 180ms ease;
+    }
+
+    .btn-primary:hover:not(:disabled) .btn-arrow {
+        transform: translateX(3px);
+    }
+
+    .btn-secondary {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        min-height: 42px;
+        padding: 0.5rem 1.15rem;
+        border-radius: var(--pill);
+        background-color: var(--surface);
+        border: 1.5px solid var(--primary);
+        color: var(--primary);
+        font-family: 'Nunito Sans', sans-serif;
+        font-weight: 700;
+        font-size: 0.875rem;
+        transition: transform 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+        background-color: #EEF2FF;
+        transform: translateY(-1px);
+    }
+
+    .btn-secondary:active:not(:disabled) {
+        transform: translateY(1px) scale(0.985);
+    }
+
+    .badge-ready {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.375rem;
+        padding: 0.25rem 0.75rem;
+        border-radius: var(--pill);
+        background-color: var(--highlight);
+        color: var(--text);
+        font-family: 'Nunito Sans', sans-serif;
+        font-weight: 600;
+        font-size: 13px;
+    }
+}
+
+@keyframes floatSlow {
+    0%, 100% { transform: translateY(0px) rotate(0deg); }
+    50% { transform: translateY(-10px) rotate(2deg); }
+}
+
+@keyframes floatAlt {
+    0%, 100% { transform: translateY(0px) rotate(-2deg); }
+    50% { transform: translateY(8px) rotate(2deg); }
+}
+
+@keyframes pulseShape {
+    0%, 100% { transform: scale(1); opacity: 0.9; }
+    50% { transform: scale(1.08); opacity: 0.65; }
+}
+
+.animate-float-slow {
+    animation: floatSlow 7s ease-in-out infinite;
+}
+
+.animate-float-alt {
+    animation: floatAlt 9s ease-in-out infinite;
+}
+
+.animate-pulse-shape {
+    animation: pulseShape 2.6s ease-in-out infinite;
+}
+
+.step-enter {
+    animation: stepFadeSlide 280ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes stepFadeSlide {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .animate-float-slow,
+    .animate-float-alt,
+    .animate-pulse-shape,
+    .step-enter {
+        animation: none !important;
+    }
+
+    .builder-card,
+    .builder-card-hover:hover,
+    .btn-primary,
+    .btn-primary:hover:not(:disabled),
+    .btn-primary .btn-arrow,
+    .btn-secondary {
+        transition: none !important;
+        transform: none !important;
     }
 }
