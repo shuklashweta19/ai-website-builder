@@ -15,9 +15,17 @@
     $hero = $sectionsByType->get('hero')?->content_json ?? [];
     $heroImageId = $hero['hero_source_id'] ?? null;
     $hasHeroPhoto = $heroImageId && $imagesById->has($heroImageId);
-    $mediaUrl = fn (int $sourceId): string => ($isPreview ?? false)
-        ? route('projects.sources.preview', [$project->token, $sourceId])
-        : route('sites.media', [$site->slug, $sourceId]);
+    $isExport = (bool) ($isExport ?? false);
+    $exportImagePaths = is_array($exportImagePaths ?? null) ? $exportImagePaths : [];
+    $mediaUrl = function (int $sourceId) use ($isExport, $exportImagePaths, $isPreview, $project, $site): string {
+        if ($isExport && isset($exportImagePaths[$sourceId])) {
+            return $exportImagePaths[$sourceId];
+        }
+
+        return ($isPreview ?? false)
+            ? route('projects.sources.preview', [$project->token, $sourceId])
+            : route('sites.media', [$site->slug, $sourceId]);
+    };
     $businessDisplayName = $navbar['brand_name'] ?? $hero['headline'] ?? $project->business_name;
     $metaDescription = $hero['tagline'] ?? '';
 @endphp
@@ -36,7 +44,11 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family={{ $preset['google_fonts'] }}&display=swap" rel="stylesheet">
 
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @if ($isExport)
+        <style>{!! $inlinedCss ?? '' !!}</style>
+    @else
+        @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @endif
 
     <style>
         .site-theme {
@@ -114,7 +126,7 @@
         }
     </style>
 </head>
-<body class="site-theme min-h-screen antialiased" data-theme="{{ $activeThemeKey }}" data-site-dark="{{ $isDark ? 'true' : 'false' }}" x-data="{ lightboxUrl: null, lightboxAlt: '' }">
+<body class="site-theme min-h-screen antialiased" data-theme="{{ $activeThemeKey }}" data-site-dark="{{ $isDark ? 'true' : 'false' }}" @if (! $isExport) x-data="{ lightboxUrl: null, lightboxAlt: '' }" @endif>
     @if ($trustMode)
         <div class="bg-[#1E1B4B] px-4 py-2 text-center text-xs text-white">
             <span class="font-bold">Trust Receipts View:</span>
@@ -365,7 +377,12 @@
                                     @php $imgUrl = $mediaUrl((int) $imgId); @endphp
                                     <button
                                         type="button"
-                                        @click="lightboxUrl = @js($imgUrl); lightboxAlt = @js($imagesById->get($imgId)->label)"
+                                        @if ($isExport)
+                                            data-lightbox-src="{{ $imgUrl }}"
+                                            data-lightbox-alt="{{ $imagesById->get($imgId)->label }}"
+                                        @else
+                                            @click="lightboxUrl = @js($imgUrl); lightboxAlt = @js($imagesById->get($imgId)->label)"
+                                        @endif
                                         class="site-card overflow-hidden shadow-sm transition hover:opacity-95"
                                     >
                                         <img src="{{ $imgUrl }}" alt="{{ $imagesById->get($imgId)->label }}" class="h-64 w-full object-cover">
@@ -515,17 +532,55 @@
     @endif
 
     {{-- Lightbox Modal --}}
-    <div
-        x-show="lightboxUrl"
-        x-cloak
-        @click.self="lightboxUrl = null"
-        @keydown.escape.window="lightboxUrl = null"
-        class="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
-    >
-        <div class="relative max-w-3xl">
-            <button type="button" @click="lightboxUrl = null" class="absolute -top-10 right-0 rounded-full bg-white/90 px-3 py-1 text-xs font-bold text-[#1E1B4B]">Close</button>
-            <img :src="lightboxUrl" :alt="lightboxAlt" style="border-radius: var(--site-radius);" class="max-h-[82vh] object-contain">
+    @if ($isExport)
+        <div
+            id="site-lightbox"
+            hidden
+            style="display: none;"
+            class="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+        >
+            <div class="relative max-w-3xl">
+                <button type="button" id="site-lightbox-close" class="absolute -top-10 right-0 rounded-full bg-white/90 px-3 py-1 text-xs font-bold text-[#1E1B4B]">Close</button>
+                <img id="site-lightbox-img" src="" alt="" style="border-radius: var(--site-radius);" class="max-h-[82vh] object-contain">
+            </div>
         </div>
-    </div>
+        <script>
+            (function () {
+                var box = document.getElementById('site-lightbox');
+                var img = document.getElementById('site-lightbox-img');
+                var closeBtn = document.getElementById('site-lightbox-close');
+                if (!box || !img) return;
+                function close() {
+                    box.hidden = true;
+                    box.style.display = 'none';
+                    img.removeAttribute('src');
+                }
+                document.querySelectorAll('[data-lightbox-src]').forEach(function (btn) {
+                    btn.addEventListener('click', function () {
+                        img.src = btn.getAttribute('data-lightbox-src') || '';
+                        img.alt = btn.getAttribute('data-lightbox-alt') || '';
+                        box.hidden = false;
+                        box.style.display = 'flex';
+                    });
+                });
+                if (closeBtn) closeBtn.addEventListener('click', close);
+                box.addEventListener('click', function (e) { if (e.target === box) close(); });
+                document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !box.hidden) close(); });
+            })();
+        </script>
+    @else
+        <div
+            x-show="lightboxUrl"
+            x-cloak
+            @click.self="lightboxUrl = null"
+            @keydown.escape.window="lightboxUrl = null"
+            class="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+        >
+            <div class="relative max-w-3xl">
+                <button type="button" @click="lightboxUrl = null" class="absolute -top-10 right-0 rounded-full bg-white/90 px-3 py-1 text-xs font-bold text-[#1E1B4B]">Close</button>
+                <img :src="lightboxUrl" :alt="lightboxAlt" style="border-radius: var(--site-radius);" class="max-h-[82vh] object-contain">
+            </div>
+        </div>
+    @endif
 </body>
 </html>

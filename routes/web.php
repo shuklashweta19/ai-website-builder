@@ -46,6 +46,7 @@ Route::delete('/p/{token}/editor/sections/{section}/sentences/{index}', [EditorC
 
 Route::post('/p/{token}/publish', [PublishController::class, 'publish'])->name('projects.publish');
 Route::get('/p/{token}/published', [PublishController::class, 'published'])->name('projects.published');
+Route::get('/p/{token}/published/download', [PublishController::class, 'downloadZip'])->name('projects.published.download');
 Route::get('/p/{token}/published/qr', [PublishController::class, 'qrDownload'])->name('projects.published.qr');
 Route::get('/p/{token}/poster', [PublishController::class, 'poster'])->name('projects.poster');
 

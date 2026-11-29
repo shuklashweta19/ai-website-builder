@@ -7,6 +7,7 @@ use App\Models\Site;
 use App\Models\Source;
 use App\Services\FactChecker;
 use App\Services\LaunchKit;
+use App\Services\StaticSiteExporter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -103,6 +104,27 @@ class PublishController extends Controller
             'Content-Type' => 'image/svg+xml',
             'Content-Disposition' => "attachment; filename=\"{$site->slug}-qr.svg\"",
         ]);
+    }
+
+    public function downloadZip(string $token, StaticSiteExporter $exporter): BinaryFileResponse
+    {
+        $project = Project::query()
+            ->where('token', $token)
+            ->with(['sources', 'site'])
+            ->firstOrFail();
+
+        $site = $project->site;
+        if (! $site || $site->published_at === null) {
+            abort(404);
+        }
+
+        $zipPath = $exporter->exportZip($project, $site);
+
+        return response()->download(
+            $zipPath,
+            "{$site->slug}-website.zip",
+            ['Content-Type' => 'application/zip']
+        )->deleteFileAfterSend(true);
     }
 
     public function poster(string $token, LaunchKit $launchKit): View|RedirectResponse

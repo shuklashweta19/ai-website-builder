@@ -84,6 +84,12 @@
                         <span x-show="copiedUrl" x-cloak class="text-[var(--primary-text)]">✓ Copied!</span>
                     </button>
                     <a
+                        href="{{ route('projects.published.download', $project->token) }}"
+                        class="btn-secondary !min-h-[44px]"
+                    >
+                        Download website (ZIP)
+                    </a>
+                    <a
                         href="{{ $publicUrl }}"
                         target="_blank"
                         rel="noopener noreferrer"
