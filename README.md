@@ -9,7 +9,7 @@ A facts-first AI website builder powered by **Laravel 11**, **MySQL**, **Blade**
 ## Live Demo & Links
 
 - **Live app:** https://ai-website-builder-production-d10a9557.up.railway.app
-- **Demo video:** `[VIDEO LINK, I will add it]`
+- **Demo video:** https://drive.google.com/file/d/1suJZBLMVlvJAqi55ebLsGdG2-qJDicjW/view?usp=sharing
 - **Repository:** https://github.com/shuklashweta19/ai-website-builder
 
 > Note: The live app runs on a trial hosting plan with free-tier AI and search limits and may be paused later.
