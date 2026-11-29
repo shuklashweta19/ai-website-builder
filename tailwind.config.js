@@ -13,15 +13,15 @@ export default {
         extend: {
             colors: {
                 fm: {
-                    bg: '#F7FAF7',
-                    surface: '#FFFFFF',
-                    text: '#1F2D2A',
-                    muted: '#6B7C77',
-                    primary: '#0F766E',
-                    'primary-soft': '#CCEBE7',
-                    accent: '#F9A8D4',
-                    warning: '#F59E0B',
-                    danger: '#E11D48',
+                    bg: 'var(--bg)',
+                    surface: 'var(--surface)',
+                    text: 'var(--text)',
+                    muted: 'var(--muted)',
+                    primary: 'var(--primary)',
+                    'primary-soft': 'var(--info-soft)',
+                    accent: 'var(--pink)',
+                    warning: 'var(--warn)',
+                    danger: 'var(--danger)',
                 },
             },
             fontFamily: {

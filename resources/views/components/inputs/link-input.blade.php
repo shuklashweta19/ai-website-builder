@@ -15,14 +15,14 @@
 @endphp
 
 <div class="flex flex-col gap-1.5">
-    <label for="{{ $inputId }}" class="text-[13px] font-semibold text-[#1E1B4B]">{{ $label }}</label>
+    <label for="{{ $inputId }}" class="text-[13px] font-semibold text-[var(--text)]">{{ $label }}</label>
 
     @if ($hint)
-        <p id="{{ $hintId }}" class="text-[13px] font-semibold text-[#6B6A8F]">{{ $hint }}</p>
+        <p id="{{ $hintId }}" class="text-[13px] font-semibold text-[var(--muted)]">{{ $hint }}</p>
     @endif
 
     <div class="relative flex items-center">
-        <span class="pointer-events-none absolute left-3.5 text-[#6B6A8F]" aria-hidden="true">
+        <span class="pointer-events-none absolute left-3.5 text-[var(--muted)]" aria-hidden="true">
             @switch($platform)
                 @case('instagram')
                     <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -63,12 +63,12 @@
             placeholder="{{ $placeholder }}"
             @if ($describedBy) aria-describedby="{{ $describedBy }}" @endif
             @if ($errors->has($name)) aria-invalid="true" @endif
-            class="fm-control min-h-[48px] w-full rounded-2xl border bg-white py-2.5 pl-10 pr-3.5 text-base text-[#1E1B4B] placeholder:text-[#6B6A8F]/65 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#4338F0] {{ $errors->has($name) ? 'border-[#E11D48] bg-rose-50/40' : 'border-[#9B5CF6]/35' }}"
+            class="fm-control builder-input min-h-[48px] w-full rounded-2xl py-2.5 pl-10 pr-3.5 text-base {{ $errors->has($name) ? '!border-[var(--danger)] !bg-[var(--danger-soft)]' : '' }}"
         >
     </div>
 
     @error($name)
-        <p id="{{ $errorId }}" class="flex items-center gap-1.5 text-[13px] font-semibold text-[#E11D48]">
+        <p id="{{ $errorId }}" class="flex items-center gap-1.5 text-[13px] font-semibold text-[var(--danger-text)]">
             <span aria-hidden="true">!</span>
             <span>{{ $message }}</span>
         </p>

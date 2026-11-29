@@ -18,7 +18,7 @@
     }
 @endphp
 
-<nav aria-label="Build progress" class="border-t border-[#9B5CF6]/15 bg-[#F5F5FF]/75">
+<nav aria-label="Build progress" class="builder-stepper-bar border-t">
     <ol class="mx-auto flex w-full max-w-[1200px] items-center gap-2 overflow-x-auto px-4 py-3 text-[13px] font-semibold lg:px-6">
         @foreach ($steps as $index => $step)
             @php
@@ -29,22 +29,22 @@
                 @if ($step['url'] && !$isActive)
                     <a
                         href="{{ $step['url'] }}"
-                        class="inline-flex items-center gap-2 rounded-full px-3 py-1 transition {{ $isDone ? 'bg-[#D7F55C] text-[#1E1B4B] shadow-sm hover:brightness-95' : 'border border-[#4338F0]/25 bg-white text-[#6B6A8F] hover:border-[#4338F0] hover:text-[#4338F0]' }}"
+                        class="inline-flex items-center gap-2 rounded-full px-3 py-1 transition {{ $isDone ? 'bg-[var(--highlight)] text-[var(--highlight-text)] shadow-sm hover:brightness-95' : 'border border-[var(--border-strong)] bg-[var(--surface)] text-[var(--muted)] hover:border-[var(--primary)] hover:text-[var(--primary-text)]' }}"
                     >
-                        <span class="flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold {{ $isDone ? 'bg-[#1E1B4B] text-[#D7F55C]' : 'bg-[#F5F5FF] text-[#6B6A8F]' }}">{{ $index + 1 }}</span>
+                        <span class="flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold {{ $isDone ? 'bg-[var(--highlight-text)] text-[var(--highlight)]' : 'bg-[var(--surface-2)] text-[var(--muted)]' }}">{{ $index + 1 }}</span>
                         <span>{{ $step['label'] }}</span>
                     </a>
                 @else
                     <span
-                        class="inline-flex items-center gap-2 rounded-full px-3 py-1 {{ $isActive ? 'bg-[#4338F0] text-white shadow-sm' : ($isDone ? 'bg-[#D7F55C] text-[#1E1B4B]' : 'border border-[#4338F0]/25 bg-white text-[#6B6A8F]') }}"
+                        class="inline-flex items-center gap-2 rounded-full px-3 py-1 {{ $isActive ? 'bg-[var(--primary-dark)] text-[var(--on-primary)] shadow-sm' : ($isDone ? 'bg-[var(--highlight)] text-[var(--highlight-text)]' : 'border border-[var(--border-strong)] bg-[var(--surface)] text-[var(--muted)]') }}"
                     >
-                        <span class="flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold {{ $isActive ? 'bg-[#D7F55C] text-[#1E1B4B]' : ($isDone ? 'bg-[#1E1B4B] text-[#D7F55C]' : 'bg-[#F5F5FF] text-[#6B6A8F]') }}">{{ $index + 1 }}</span>
+                        <span class="flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold {{ $isActive ? 'bg-[var(--highlight)] text-[var(--highlight-text)]' : ($isDone ? 'bg-[var(--highlight-text)] text-[var(--highlight)]' : 'bg-[var(--surface-2)] text-[var(--muted)]') }}">{{ $index + 1 }}</span>
                         <span>{{ $step['label'] }}</span>
                     </span>
                 @endif
 
                 @if (!$loop->last)
-                    <span class="text-[#9B5CF6]/45" aria-hidden="true">/</span>
+                    <span class="text-[var(--muted)] opacity-55" aria-hidden="true">/</span>
                 @endif
             </li>
         @endforeach

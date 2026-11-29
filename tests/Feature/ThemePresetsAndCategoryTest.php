@@ -115,8 +115,60 @@ class ThemePresetsAndCategoryTest extends TestCase
 
         $boldHtml = $this->get(route('projects.preview', $cafe->token))->assertOk()->getContent();
         $this->assertStringContainsString('data-theme="bold-studio"', $boldHtml);
+        $this->assertStringContainsString('data-site-dark="true"', $boldHtml);
         $this->assertStringContainsString('Space+Grotesk', $boldHtml);
         $this->assertStringContainsString('--site-bg: #0B0B0F;', $boldHtml);
         $this->assertStringContainsString('--site-primary: #FACC15;', $boldHtml);
+    }
+
+    public function test_builder_dark_mode_shell_persists_and_site_dark_switch_stays_independent(): void
+    {
+        $project = Project::create(['business_name' => 'Luna Bakery', 'city' => 'Pune', 'status' => 'published']);
+        $site = Site::create(['project_id' => $project->id, 'slug' => 'luna-bakery-dark-test', 'theme' => 'fresh-minimal', 'published_at' => now()]);
+        Section::create([
+            'site_id' => $site->id,
+            'type' => 'hero',
+            'position' => 1,
+            'visible' => true,
+            'content_json' => ['headline' => 'Luna Bakery', 'tagline' => 'Sourdough daily', 'sentences' => []],
+        ]);
+
+        // Builder shell includes anti-flash theme script, header toggle, and semantic CSS variables across steps
+        foreach ([
+            route('projects.create'),
+            route('projects.sources', $project->token),
+            route('projects.review', $project->token),
+            route('projects.generating', $project->token),
+            route('projects.editor', $project->token),
+            route('projects.published', $project->token),
+        ] as $builderUrl) {
+            $html = $this->get($builderUrl)->assertOk()->getContent();
+            $this->assertStringContainsString('id="builder-theme-toggle"', $html);
+            $this->assertStringContainsString('localStorage.getItem(\'builder-theme\')', $html);
+            $this->assertStringContainsString('meta name="color-scheme" content="light dark"', $html);
+        }
+
+        // Public site defaults to light preset tokens and never loads the builder toggle
+        $lightSiteHtml = $this->get('/s/luna-bakery-dark-test')->assertOk()->getContent();
+        $this->assertStringContainsString('data-site-dark="false"', $lightSiteHtml);
+        $this->assertStringContainsString('linear-gradient(145deg, #CCEBE7 0%, #F7FAF7 60%', $lightSiteHtml);
+        $this->assertStringNotContainsString('builder-theme-toggle', $lightSiteHtml);
+
+        // Editor can toggle "Dark version of this site" and persist sites.dark_mode = true
+        $this->patchJson(route('projects.editor.theme', $project->token), [
+            'dark_mode' => true,
+        ])->assertOk()->assertJsonPath('dark_mode', true);
+
+        $this->assertTrue((bool) $site->fresh()->dark_mode);
+
+        $darkSiteHtml = $this->get('/s/luna-bakery-dark-test')->assertOk()->getContent();
+        $this->assertStringContainsString('data-site-dark="true"', $darkSiteHtml);
+        $this->assertStringContainsString('--site-bg: #0D1917;', $darkSiteHtml);
+        $this->assertStringContainsString('linear-gradient(145deg, #163833 0%, #0D1917 60%', $darkSiteHtml);
+
+        // Preview iframe supports live ?dark=0 / ?dark=1 overrides
+        $this->get(route('projects.preview', ['token' => $project->token, 'dark' => 0]))
+            ->assertOk()
+            ->assertSee('data-site-dark="false"', false);
     }
 }

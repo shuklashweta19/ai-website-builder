@@ -1,9 +1,12 @@
 @php
     $activeThemeKey = $themeKey ?? $site->theme ?? config('themes.default', 'fresh-minimal');
     $preset = config("themes.presets.{$activeThemeKey}") ?? config('themes.presets.fresh-minimal');
-    $colors = $preset['colors'];
+    $lightColors = $preset['colors'];
+    $darkColors = $preset['dark_colors'] ?? $lightColors;
+    $isPresetDark = (bool) ($preset['dark_mode'] ?? false);
+    $isDark = $isPresetDark || (bool) ($previewDark ?? $site->dark_mode ?? false);
+    $colors = $isDark ? $darkColors : $lightColors;
     $bands = $colors['bands'];
-    $isDark = (bool) ($preset['dark_mode'] ?? false);
 
     $sectionsByType = $sections->keyBy('type');
     $navbar = $sectionsByType->get('navbar')?->content_json ?? [];
@@ -37,16 +40,17 @@
 
     <style>
         .site-theme {
-            --site-bg: {{ $colors['bg'] }};
-            --site-surface: {{ $colors['surface'] }};
-            --site-text: {{ $colors['text'] }};
-            --site-muted: {{ $colors['muted'] }};
-            --site-primary: {{ $colors['primary'] }};
-            --site-primary-soft: {{ $colors['primary_soft'] }};
-            --site-accent: {{ $colors['accent'] }};
-            --site-cta-text: {{ $colors['cta_text'] }};
-            --site-accent-text: {{ $colors['accent_text'] }};
-            --site-border: {{ $colors['border'] }};
+            color-scheme: {{ $isDark ? 'dark' : 'light' }};
+            --site-bg: {{ $lightColors['bg'] }};
+            --site-surface: {{ $lightColors['surface'] }};
+            --site-text: {{ $lightColors['text'] }};
+            --site-muted: {{ $lightColors['muted'] }};
+            --site-primary: {{ $lightColors['primary'] }};
+            --site-primary-soft: {{ $lightColors['primary_soft'] }};
+            --site-accent: {{ $lightColors['accent'] }};
+            --site-cta-text: {{ $lightColors['cta_text'] }};
+            --site-accent-text: {{ $lightColors['accent_text'] }};
+            --site-border: {{ $lightColors['border'] }};
             --site-radius: {{ $preset['radius'] }};
             --site-btn-radius: {{ $preset['button_radius'] }};
             --site-font-heading: {!! $preset['heading_font'] !!};
@@ -59,6 +63,19 @@
             font-weight: 400;
             font-size: 16px;
             line-height: 1.6;
+        }
+        .site-theme[data-site-dark="true"] {
+            color-scheme: dark;
+            --site-bg: {{ $darkColors['bg'] }};
+            --site-surface: {{ $darkColors['surface'] }};
+            --site-text: {{ $darkColors['text'] }};
+            --site-muted: {{ $darkColors['muted'] }};
+            --site-primary: {{ $darkColors['primary'] }};
+            --site-primary-soft: {{ $darkColors['primary_soft'] }};
+            --site-accent: {{ $darkColors['accent'] }};
+            --site-cta-text: {{ $darkColors['cta_text'] }};
+            --site-accent-text: {{ $darkColors['accent_text'] }};
+            --site-border: {{ $darkColors['border'] }};
         }
         .site-theme h1,
         .site-theme h2,
@@ -87,7 +104,7 @@
         }
         .site-theme .site-pill {
             background-color: var(--site-primary-soft);
-            color: {{ $isDark ? '#FACC15' : $colors['text'] }};
+            color: {{ $isDark ? ($isPresetDark ? '#FACC15' : $colors['text']) : $colors['text'] }};
             border-radius: var(--site-btn-radius);
         }
         .site-theme .site-accent-pill {
@@ -97,7 +114,7 @@
         }
     </style>
 </head>
-<body class="site-theme min-h-screen antialiased" data-theme="{{ $activeThemeKey }}" x-data="{ lightboxUrl: null, lightboxAlt: '' }">
+<body class="site-theme min-h-screen antialiased" data-theme="{{ $activeThemeKey }}" data-site-dark="{{ $isDark ? 'true' : 'false' }}" x-data="{ lightboxUrl: null, lightboxAlt: '' }">
     @if ($trustMode)
         <div class="bg-[#1E1B4B] px-4 py-2 text-center text-xs text-white">
             <span class="font-bold">Trust Receipts View:</span>

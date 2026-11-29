@@ -20,13 +20,13 @@
                     <span>{{ $backLabel }}</span>
                 </a>
             @else
-                <span class="text-[13px] font-semibold text-[#6B6A8F]">Step 1 of 6</span>
+                <span class="text-[13px] font-semibold text-[var(--muted)]">Step 1 of 6</span>
             @endif
         </div>
 
         <div class="flex flex-wrap items-center justify-end gap-3">
             @if (isset($status))
-                <div class="text-[13px] font-semibold text-[#6B6A8F]">
+                <div class="text-[13px] font-semibold text-[var(--muted)]">
                     {{ $status }}
                 </div>
             @endif

@@ -148,8 +148,8 @@
         <div class="builder-card p-6 sm:p-8">
             <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
                 <div>
-                    <h1 class="text-3xl font-extrabold text-[#1E1B4B] sm:text-4xl">Does this look right?</h1>
-                    <p class="mt-1.5 text-base text-[#6B6A8F]">
+                    <h1 class="text-3xl font-extrabold text-[var(--text)] sm:text-4xl">Does this look right?</h1>
+                    <p class="mt-1.5 text-base text-[var(--muted)]">
                         Tick what's correct. Anything you don't confirm stays off your site.
                     </p>
                 </div>
@@ -166,7 +166,7 @@
         </div>
 
         @if ($errors->any())
-            <div role="alert" class="rounded-[20px] border border-[#E11D48]/35 bg-rose-50 px-5 py-4 text-sm text-[#E11D48]">
+            <div role="alert" class="builder-alert-danger rounded-[20px] px-5 py-4 text-sm">
                 <ul class="list-disc pl-5 text-[13px] font-semibold">
                     @foreach ($errors->all() as $error)
                         <li>{{ $error }}</li>
@@ -183,24 +183,24 @@
                 <section
                     id="category"
                     aria-labelledby="heading-category"
-                    :class="!categoryConfirmed ? '!border-2 !border-[#4338F0] ring-4 ring-[#D7F55C]/45' : ''"
+                    :class="!categoryConfirmed ? '!border-2 !border-[var(--primary)] ring-4 ring-[var(--highlight)]/40' : ''"
                     class="builder-card scroll-mt-24 overflow-hidden p-5 sm:p-6"
                 >
                     <div class="flex flex-wrap items-center justify-between gap-3">
                         <div class="flex items-center gap-3">
                             <span
-                                :class="!categoryConfirmed ? 'bg-[#4338F0] text-[#D7F55C]' : 'bg-[#D7F55C] text-[#1E1B4B]'"
+                                :class="!categoryConfirmed ? 'bg-[var(--primary-dark)] text-[var(--highlight)]' : 'bg-[var(--highlight)] text-[var(--highlight-text)]'"
                                 class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-['Bricolage_Grotesque'] text-sm font-extrabold"
                             >
                                 ★
                             </span>
                             <div>
-                                <h2 id="heading-category" class="text-xl font-extrabold text-[#1E1B4B]">What kind of business is this?</h2>
-                                <p x-show="categoryOpen" class="text-[13px] font-semibold text-[#6B6A8F]">
+                                <h2 id="heading-category" class="text-xl font-extrabold text-[var(--text)]">What kind of business is this?</h2>
+                                <p x-show="categoryOpen" class="text-[13px] font-semibold text-[var(--muted)]">
                                     We pick matching colors and fonts from this. Click one chip and confirm.
                                 </p>
-                                <p x-show="!categoryOpen" x-cloak class="text-[13px] font-semibold text-[#6B6A8F]">
-                                    Confirmed: <strong class="text-[#1E1B4B]" x-text="selectedCategory"></strong>
+                                <p x-show="!categoryOpen" x-cloak class="text-[13px] font-semibold text-[var(--muted)]">
+                                    Confirmed: <strong class="text-[var(--text)]" x-text="selectedCategory"></strong>
                                 </p>
                             </div>
                         </div>
@@ -214,7 +214,7 @@
                                 x-cloak
                                 type="button"
                                 @click="categoryOpen = !categoryOpen"
-                                class="rounded-full px-3 py-1 text-[13px] font-semibold text-[#4338F0] hover:bg-[#F5F5FF]"
+                                class="btn-quiet px-3 py-1"
                             >
                                 <span x-text="categoryOpen ? 'Hide' : 'Edit'"></span>
                             </button>
@@ -237,8 +237,8 @@
                                     type="button"
                                     @click="selectedCategory = @js($cat)"
                                     :class="selectedCategory === @js($cat)
-                                        ? 'bg-[#4338F0] text-white border-[#4338F0] ring-2 ring-[#D7F55C]'
-                                        : 'bg-[#F5F5FF] text-[#1E1B4B] border-[#9B5CF6]/30 hover:border-[#4338F0]'"
+                                        ? 'bg-[var(--primary-dark)] text-[var(--on-primary)] border-[var(--primary-dark)] ring-2 ring-[var(--highlight)]'
+                                        : 'builder-surface-2 text-[var(--text)] border-[var(--border-strong)] hover:border-[var(--primary)]'"
                                     class="rounded-full border px-4 py-2 text-[13px] font-semibold transition"
                                 >
                                     {{ $cat }}
@@ -246,7 +246,7 @@
                             @endforeach
                         </div>
 
-                        <p x-show="categoryError" x-cloak role="alert" class="text-[13px] font-semibold text-[#E11D48]" x-text="categoryError"></p>
+                        <p x-show="categoryError" x-cloak role="alert" class="text-[13px] font-semibold text-[var(--danger-text)]" x-text="categoryError"></p>
 
                         <div class="flex justify-end">
                             <button type="submit" :disabled="categoryBusy" class="btn-primary !min-h-[42px] !py-1.5 !pl-4 !pr-2 text-xs">
@@ -269,24 +269,24 @@
                     <section
                         id="candidates"
                         aria-labelledby="heading-candidates"
-                        :class="summary.needs_candidate_selection ? '!border-2 !border-[#4338F0] ring-4 ring-[#D7F55C]/45' : ''"
+                        :class="summary.needs_candidate_selection ? '!border-2 !border-[var(--primary)] ring-4 ring-[var(--highlight)]/40' : ''"
                         class="builder-card scroll-mt-24 p-5 sm:p-6"
                     >
                         <div class="flex flex-wrap items-center justify-between gap-3">
                             <div class="flex items-center gap-3">
                                 <span
-                                    :class="summary.needs_candidate_selection ? 'bg-[#4338F0] text-[#D7F55C]' : 'bg-[#D7F55C] text-[#1E1B4B]'"
+                                    :class="summary.needs_candidate_selection ? 'bg-[var(--primary-dark)] text-[var(--highlight)]' : 'bg-[var(--highlight)] text-[var(--highlight-text)]'"
                                     class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-['Bricolage_Grotesque'] text-sm font-extrabold"
                                 >
                                     1
                                 </span>
                                 <div>
-                                    <h2 id="heading-candidates" class="text-xl font-extrabold text-[#1E1B4B]">1. Which business is yours?</h2>
-                                    <p x-show="candidatesOpen" class="text-[13px] font-semibold text-[#6B6A8F]">
+                                    <h2 id="heading-candidates" class="text-xl font-extrabold text-[var(--text)]">1. Which business is yours?</h2>
+                                    <p x-show="candidatesOpen" class="text-[13px] font-semibold text-[var(--muted)]">
                                         Pick your matching public listing so we never mix details from another place.
                                     </p>
-                                    <p x-show="!candidatesOpen && selectedCandidateName" x-cloak class="text-[13px] font-semibold text-[#6B6A8F]">
-                                        Chosen: <strong class="text-[#1E1B4B]" x-text="selectedCandidateName"></strong>
+                                    <p x-show="!candidatesOpen && selectedCandidateName" x-cloak class="text-[13px] font-semibold text-[var(--muted)]">
+                                        Chosen: <strong class="text-[var(--text)]" x-text="selectedCandidateName"></strong>
                                     </p>
                                 </div>
                             </div>
@@ -299,14 +299,14 @@
                                     x-cloak
                                     type="button"
                                     @click="candidatesOpen = !candidatesOpen"
-                                    class="rounded-full px-3 py-1 text-[13px] font-semibold text-[#4338F0] hover:bg-[#F5F5FF]"
+                                    class="btn-quiet px-3 py-1"
                                 >
                                     <span x-text="candidatesOpen ? 'Hide' : 'Edit'"></span>
                                 </button>
                             </div>
                         </div>
 
-                        <p x-show="candidateError" x-cloak role="alert" class="mt-3 text-[13px] font-semibold text-[#E11D48]" x-text="candidateError"></p>
+                        <p x-show="candidateError" x-cloak role="alert" class="mt-3 text-[13px] font-semibold text-[var(--danger-text)]" x-text="candidateError"></p>
 
                         <div x-show="candidatesOpen" class="mt-4 grid gap-3 sm:grid-cols-2">
                             @foreach ($candidates as $candidate)
@@ -359,19 +359,19 @@
                             }
                         }"
                         aria-labelledby="heading-menu"
-                        class="builder-card scroll-mt-24 p-5 sm:p-6 {{ ! $menuDone ? '!border-2 !border-[#4338F0] ring-4 ring-[#D7F55C]/45' : '' }}"
+                        class="builder-card scroll-mt-24 p-5 sm:p-6 {{ ! $menuDone ? '!border-2 !border-[var(--primary)] ring-4 ring-[var(--highlight)]/40' : '' }}"
                     >
                         <div class="flex flex-wrap items-center justify-between gap-3">
                             <div class="flex items-center gap-3">
-                                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full {{ ! $menuDone ? 'bg-[#4338F0] text-[#D7F55C]' : 'bg-[#D7F55C] text-[#1E1B4B]' }} font-['Bricolage_Grotesque'] text-sm font-extrabold">
+                                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full {{ ! $menuDone ? 'bg-[var(--primary-dark)] text-[var(--highlight)]' : 'bg-[var(--highlight)] text-[var(--highlight-text)]' }} font-['Bricolage_Grotesque'] text-sm font-extrabold">
                                     2
                                 </span>
                                 <div>
-                                    <h2 id="heading-menu" class="text-xl font-extrabold text-[#1E1B4B]">2. Check your menu and prices</h2>
-                                    <p x-show="open" class="text-[13px] font-semibold text-[#6B6A8F]">
+                                    <h2 id="heading-menu" class="text-xl font-extrabold text-[var(--text)]">2. Check your menu and prices</h2>
+                                    <p x-show="open" class="text-[13px] font-semibold text-[var(--muted)]">
                                         Tick Confirm on any row — changes save right away in the background.
                                     </p>
-                                    <p x-show="!open" x-cloak class="text-[13px] font-semibold text-[#6B6A8F]">
+                                    <p x-show="!open" x-cloak class="text-[13px] font-semibold text-[var(--muted)]">
                                         <span x-text="summary.confirmed_menu_count"></span> of <span x-text="summary.total_menu_count"></span> items confirmed
                                     </p>
                                 </div>
@@ -384,7 +384,7 @@
                                 @else
                                     <span class="badge-ready">✓ Done</span>
                                 @endif
-                                <button type="button" @click="open = !open" class="rounded-full px-3 py-1 text-[13px] font-semibold text-[#4338F0] hover:bg-[#F5F5FF]">
+                                <button type="button" @click="open = !open" class="btn-quiet px-3 py-1">
                                     <span x-text="open ? 'Hide' : 'Edit'"></span>
                                 </button>
                             </div>
@@ -396,19 +396,19 @@
                                     $source = $group['source'];
                                     $isImage = $source && $source->type === 'image' && $source->path;
                                 @endphp
-                                <div class="grid gap-5 rounded-2xl border border-[#9B5CF6]/20 bg-[#F5F5FF]/50 p-4 lg:grid-cols-12">
+                                <div class="builder-surface-2 grid gap-5 rounded-2xl border p-4 lg:grid-cols-12">
                                     <div class="lg:col-span-4">
-                                        <p class="mb-2 text-[13px] font-semibold text-[#1E1B4B]">{{ $source?->label ?? 'Uploaded file' }}</p>
+                                        <p class="mb-2 text-[13px] font-semibold text-[var(--text)]">{{ $source?->label ?? 'Uploaded file' }}</p>
                                         @if ($isImage)
                                             <img
                                                 src="{{ route('projects.sources.preview', [$project->token, $source->id]) }}"
                                                 alt="Uploaded menu or price list {{ $source->label }}"
-                                                class="max-h-72 w-full rounded-2xl border border-[#9B5CF6]/20 bg-white object-contain"
+                                                class="builder-surface max-h-72 w-full rounded-2xl border object-contain"
                                             >
                                         @else
-                                            <div class="flex h-40 items-center justify-center rounded-2xl border border-dashed border-[#9B5CF6]/30 bg-white p-4 text-center text-[13px] font-semibold text-[#6B6A8F]">
+                                            <div class="builder-surface flex h-40 items-center justify-center rounded-2xl border border-dashed p-4 text-center text-[13px] font-semibold text-[var(--muted)]">
                                                 <div>
-                                                    <p class="font-bold uppercase text-[#4338F0]">{{ $source?->type ?? 'Document' }}</p>
+                                                    <p class="font-bold uppercase text-[var(--primary-text)]">{{ $source?->type ?? 'Document' }}</p>
                                                     <p class="mt-1 break-words">{{ $source?->label ?? 'Uploaded file' }}</p>
                                                 </div>
                                             </div>
@@ -476,25 +476,25 @@
                                                     }"
                                                     x-show="!deleted"
                                                     :class="confirmed
-                                                        ? 'border-[#4338F0]/35 bg-[#D7F55C]/20'
-                                                        : ({{ $lowConfidence ? 'true' : 'false' }} ? 'border-[#F59E0B] bg-amber-50/70' : 'border-[#9B5CF6]/20 bg-white')"
+                                                        ? 'border-[var(--primary)]/45 bg-[var(--success-soft)]'
+                                                        : ({{ $lowConfidence ? 'true' : 'false' }} ? 'border-[var(--warn)] bg-[var(--warn-soft)]' : 'builder-surface border')"
                                                     class="rounded-2xl border p-3 transition"
                                                 >
                                                     <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
                                                         <div class="flex flex-wrap items-center gap-2">
-                                                            <label class="inline-flex cursor-pointer items-center gap-2 text-[13px] font-semibold text-[#1E1B4B]">
+                                                            <label class="inline-flex cursor-pointer items-center gap-2 text-[13px] font-semibold text-[var(--text)]">
                                                                 <input
                                                                     type="checkbox"
                                                                     name="items[{{ $item->id }}][confirmed]"
                                                                     value="1"
                                                                     x-model="confirmed"
                                                                     @change="autoSave(false)"
-                                                                    class="h-4 w-4 rounded accent-[#4338F0]"
+                                                                    class="h-4 w-4 rounded accent-[var(--primary)]"
                                                                 >
                                                                 <span>Confirm</span>
                                                             </label>
                                                             @if ($lowConfidence)
-                                                                <span class="rounded-full bg-[#F59E0B]/20 px-2.5 py-0.5 text-[12px] font-semibold text-amber-950">
+                                                                <span class="badge-warn px-2.5 py-0.5 text-[12px]">
                                                                     Needs a quick look ({{ (int) round(($item->confidence ?? 0) * 100) }}%)
                                                                 </span>
                                                             @else
@@ -503,21 +503,21 @@
                                                                 </span>
                                                             @endif
 
-                                                            <span x-show="busy" x-cloak class="inline-flex items-center gap-1 text-[12px] font-semibold text-[#4338F0]">
+                                                            <span x-show="busy" x-cloak class="inline-flex items-center gap-1 text-[12px] font-semibold text-[var(--primary-text)]">
                                                                 <svg class="h-3 w-3 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                                                                     <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
                                                                     <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
                                                                 </svg>
                                                                 Saving…
                                                             </span>
-                                                            <span x-show="savedTick && !busy" x-cloak class="rounded-full bg-[#D7F55C] px-2 py-0.5 text-[11px] font-bold text-[#1E1B4B]">✓ Saved</span>
+                                                            <span x-show="savedTick && !busy" x-cloak class="badge-ready !py-0.5 !text-[11px]">✓ Saved</span>
                                                         </div>
 
                                                         <button
                                                             type="button"
                                                             @click="autoSave(true)"
                                                             :disabled="busy"
-                                                            class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[13px] font-semibold text-[#E11D48] hover:bg-rose-50 disabled:opacity-50"
+                                                            class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[13px] font-semibold text-[var(--danger-text)] hover:bg-[var(--danger-soft)] disabled:opacity-50"
                                                         >
                                                             Remove
                                                         </button>
@@ -534,7 +534,7 @@
                                                                 x-model="name"
                                                                 @change="autoSave(false)"
                                                                 @keydown.enter.prevent="autoSave(false)"
-                                                                class="min-h-[38px] w-full rounded-xl border border-[#9B5CF6]/30 bg-white px-2.5 py-1.5 text-sm text-[#1E1B4B]"
+                                                                class="builder-input min-h-[38px] w-full rounded-xl px-2.5 py-1.5 text-sm"
                                                             >
                                                         </div>
                                                         <div class="sm:col-span-3">
@@ -547,7 +547,7 @@
                                                                 @change="autoSave(false)"
                                                                 @keydown.enter.prevent="autoSave(false)"
                                                                 placeholder="Price"
-                                                                class="min-h-[38px] w-full rounded-xl border border-[#9B5CF6]/30 bg-white px-2.5 py-1.5 text-sm text-[#1E1B4B]"
+                                                                class="builder-input min-h-[38px] w-full rounded-xl px-2.5 py-1.5 text-sm"
                                                             >
                                                         </div>
                                                         <div class="sm:col-span-4">
@@ -560,20 +560,20 @@
                                                                 @change="autoSave(false)"
                                                                 @keydown.enter.prevent="autoSave(false)"
                                                                 placeholder="Short note (optional)"
-                                                                class="min-h-[38px] w-full rounded-xl border border-[#9B5CF6]/30 bg-white px-2.5 py-1.5 text-sm text-[#1E1B4B]"
+                                                                class="builder-input min-h-[38px] w-full rounded-xl px-2.5 py-1.5 text-sm"
                                                             >
                                                         </div>
                                                     </div>
 
-                                                    <p x-show="errorMsg" x-cloak role="alert" class="mt-1.5 text-[12px] font-semibold text-[#E11D48]" x-text="errorMsg"></p>
+                                                    <p x-show="errorMsg" x-cloak role="alert" class="mt-1.5 text-[12px] font-semibold text-[var(--danger-text)]" x-text="errorMsg"></p>
                                                 </div>
                                             @endforeach
                                         </div>
 
-                                        <p x-show="batchError" x-cloak role="alert" class="text-[13px] font-semibold text-[#E11D48]" x-text="batchError"></p>
+                                        <p x-show="batchError" x-cloak role="alert" class="text-[13px] font-semibold text-[var(--danger-text)]" x-text="batchError"></p>
 
                                         <div class="flex items-center justify-between gap-2 pt-1">
-                                            <span class="text-[12px] font-semibold text-[#6B6A8F]">Rows auto-save as you edit or tick them.</span>
+                                            <span class="text-[12px] font-semibold text-[var(--muted)]">Rows auto-save as you edit or tick them.</span>
                                             <button type="submit" :disabled="batchBusy" class="btn-secondary !min-h-[40px] !text-xs">
                                                 <span x-show="!batchBusy">Save menu confirmations</span>
                                                 <span x-show="batchBusy" x-cloak>Saving…</span>
@@ -592,20 +592,20 @@
                         id="conflicts"
                         x-data="{ open: true }"
                         aria-labelledby="heading-conflicts"
-                        :class="summary.unresolved_conflicts_count > 0 ? '!border-2 !border-[#4338F0] ring-4 ring-[#D7F55C]/45' : ''"
+                        :class="summary.unresolved_conflicts_count > 0 ? '!border-2 !border-[var(--primary)] ring-4 ring-[var(--highlight)]/40' : ''"
                         class="builder-card scroll-mt-24 p-5 sm:p-6"
                     >
                         <div class="flex flex-wrap items-center justify-between gap-3">
                             <div class="flex items-center gap-3">
                                 <span
-                                    :class="summary.unresolved_conflicts_count > 0 ? 'bg-[#4338F0] text-[#D7F55C]' : 'bg-[#D7F55C] text-[#1E1B4B]'"
+                                    :class="summary.unresolved_conflicts_count > 0 ? 'bg-[var(--primary-dark)] text-[var(--highlight)]' : 'bg-[var(--highlight)] text-[var(--highlight-text)]'"
                                     class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-['Bricolage_Grotesque'] text-sm font-extrabold"
                                 >
                                     3
                                 </span>
                                 <div>
-                                    <h2 id="heading-conflicts" class="text-xl font-extrabold text-[#1E1B4B]">3. A few things don't match</h2>
-                                    <p class="text-[13px] font-semibold text-[#6B6A8F]">
+                                    <h2 id="heading-conflicts" class="text-xl font-extrabold text-[var(--text)]">3. A few things don't match</h2>
+                                    <p class="text-[13px] font-semibold text-[var(--muted)]">
                                         Different sources listed different details. Pick the answer that belongs on your site.
                                     </p>
                                 </div>
@@ -627,19 +627,19 @@
                     id="facts"
                     x-data="{ open: @js($hasUnverifiedFacts || $activeFacts->isEmpty()) }"
                     aria-labelledby="heading-facts"
-                    class="builder-card scroll-mt-24 p-5 sm:p-6 {{ $hasUnverifiedFacts ? '!border-2 !border-[#4338F0] ring-4 ring-[#D7F55C]/45' : '' }}"
+                    class="builder-card scroll-mt-24 p-5 sm:p-6 {{ $hasUnverifiedFacts ? '!border-2 !border-[var(--primary)] ring-4 ring-[var(--highlight)]/40' : '' }}"
                 >
                     <div class="flex flex-wrap items-center justify-between gap-3">
                         <div class="flex items-center gap-3">
-                            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full {{ $hasUnverifiedFacts ? 'bg-[#4338F0] text-[#D7F55C]' : 'bg-[#D7F55C] text-[#1E1B4B]' }} font-['Bricolage_Grotesque'] text-sm font-extrabold">
+                            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full {{ $hasUnverifiedFacts ? 'bg-[var(--primary-dark)] text-[var(--highlight)]' : 'bg-[var(--highlight)] text-[var(--highlight-text)]' }} font-['Bricolage_Grotesque'] text-sm font-extrabold">
                                 4
                             </span>
                             <div>
-                                <h2 id="heading-facts" class="text-xl font-extrabold text-[#1E1B4B]">4. All the details we found</h2>
-                                <p x-show="open" class="text-[13px] font-semibold text-[#6B6A8F]">
+                                <h2 id="heading-facts" class="text-xl font-extrabold text-[var(--text)]">4. All the details we found</h2>
+                                <p x-show="open" class="text-[13px] font-semibold text-[var(--muted)]">
                                     Edit any value inline (saves on Enter or click away), confirm, reject, or add your own.
                                 </p>
-                                <p x-show="!open" x-cloak class="text-[13px] font-semibold text-[#6B6A8F]">
+                                <p x-show="!open" x-cloak class="text-[13px] font-semibold text-[var(--muted)]">
                                     {{ $activeFacts->count() }} details checked and ready
                                 </p>
                             </div>
@@ -649,7 +649,7 @@
                             @if (! $hasUnverifiedFacts && $activeFacts->isNotEmpty())
                                 <span class="badge-ready">✓ Done</span>
                             @endif
-                            <button type="button" @click="open = !open" class="rounded-full px-3 py-1 text-[13px] font-semibold text-[#4338F0] hover:bg-[#F5F5FF]">
+                            <button type="button" @click="open = !open" class="btn-quiet px-3 py-1">
                                 <span x-text="open ? 'Hide' : 'Edit'"></span>
                             </button>
                         </div>
@@ -662,16 +662,16 @@
                             action="{{ route('projects.review.facts.store', $project->token) }}"
                             method="POST"
                             @submit.prevent="addCustomFact()"
-                            class="rounded-2xl border border-[#9B5CF6]/20 bg-[#F5F5FF]/60 p-4"
+                            class="builder-surface-2 rounded-2xl border p-4"
                         >
                             @csrf
                             <div class="mb-2 flex items-center justify-between gap-2">
-                                <p class="text-[13px] font-semibold text-[#1E1B4B]">Add another verified fact</p>
+                                <p class="text-[13px] font-semibold text-[var(--text)]">Add another verified fact</p>
                                 <span x-show="newFactSaved" x-cloak class="badge-ready !py-0.5 !text-[12px]">✓ Saved</span>
                             </div>
                             <div class="flex flex-col gap-2 sm:flex-row">
                                 <label for="new-fact-field" class="sr-only">Fact field</label>
-                                <select id="new-fact-field" name="field" x-model="newFactField" class="min-h-[42px] rounded-2xl border border-[#9B5CF6]/35 bg-white px-3 py-2 text-sm text-[#1E1B4B]">
+                                <select id="new-fact-field" name="field" x-model="newFactField" class="builder-input min-h-[42px] rounded-2xl px-3 py-2 text-sm">
                                     @foreach (['phone', 'whatsapp', 'email', 'address', 'hours', 'about', 'tagline', 'service', 'website', 'instagram', 'facebook', 'testimonial'] as $fieldOpt)
                                         <option value="{{ $fieldOpt }}">{{ ucfirst(str_replace('_', ' ', $fieldOpt)) }}</option>
                                     @endforeach
@@ -684,7 +684,7 @@
                                     required
                                     x-model="newFactValue"
                                     placeholder="Enter verified detail…"
-                                    class="min-h-[42px] flex-1 rounded-2xl border border-[#9B5CF6]/35 bg-white px-3.5 py-2 text-sm text-[#1E1B4B]"
+                                    class="builder-input min-h-[42px] flex-1 rounded-2xl px-3.5 py-2 text-sm"
                                 >
                                 <button type="submit" :disabled="newFactBusy" class="btn-secondary !min-h-[42px] !text-xs">
                                     <span x-show="!newFactBusy">Add fact</span>
@@ -697,7 +697,7 @@
                                     </span>
                                 </button>
                             </div>
-                            <p x-show="newFactError" x-cloak role="alert" class="mt-2 text-[13px] font-semibold text-[#E11D48]" x-text="newFactError"></p>
+                            <p x-show="newFactError" x-cloak role="alert" class="mt-2 text-[13px] font-semibold text-[var(--danger-text)]" x-text="newFactError"></p>
                         </form>
                     </div>
                 </section>
@@ -712,17 +712,17 @@
                     >
                         <div class="flex flex-wrap items-center justify-between gap-3">
                             <div class="flex items-center gap-3">
-                                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F9A8D4]/55 font-['Bricolage_Grotesque'] text-sm font-extrabold text-[#1E1B4B]">
+                                <span class="badge-pink flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-['Bricolage_Grotesque'] text-sm font-extrabold">
                                     5
                                 </span>
                                 <div>
-                                    <h2 id="heading-missing" class="text-xl font-extrabold text-[#1E1B4B]">5. Help us fill the gaps</h2>
-                                    <p class="text-[13px] font-semibold text-[#6B6A8F]">
+                                    <h2 id="heading-missing" class="text-xl font-extrabold text-[var(--text)]">5. Help us fill the gaps</h2>
+                                    <p class="text-[13px] font-semibold text-[var(--muted)]">
                                         We didn't spot these yet. Fill them in now or skip to leave them off your site.
                                     </p>
                                 </div>
                             </div>
-                            <button type="button" @click="open = !open" class="rounded-full px-3 py-1 text-[13px] font-semibold text-[#4338F0] hover:bg-[#F5F5FF]">
+                            <button type="button" @click="open = !open" class="btn-quiet px-3 py-1">
                                 <span x-text="open ? 'Hide' : 'Edit'"></span>
                             </button>
                         </div>
@@ -739,23 +739,23 @@
                 @if ($audits->isNotEmpty())
                     <section aria-labelledby="heading-audit">
                         <details class="builder-card p-5">
-                            <summary id="heading-audit" class="cursor-pointer font-['Bricolage_Grotesque'] text-base font-bold text-[#1E1B4B]">
+                            <summary id="heading-audit" class="cursor-pointer font-['Bricolage_Grotesque'] text-base font-bold text-[var(--text)]">
                                 Change history ({{ $audits->count() }} updates kept for your records)
                             </summary>
-                            <div class="mt-3 divide-y divide-[#9B5CF6]/15 text-[13px]">
+                            <div class="mt-3 divide-y divide-[var(--border)] text-[13px]">
                                 @foreach ($audits as $audit)
                                     <div class="flex flex-wrap items-center justify-between gap-2 py-2">
                                         <div class="space-y-0.5 break-words">
-                                            <span class="rounded-full bg-[#F5F5FF] px-2 py-0.5 text-[11px] font-bold uppercase text-[#4338F0]">{{ str_replace('_', ' ', $audit->action) }}</span>
-                                            <span class="font-semibold text-[#1E1B4B]">{{ str_replace('_', ' ', (string) $audit->fact?->field) }}</span>
+                                            <span class="badge-info px-2 py-0.5 text-[11px] font-bold uppercase">{{ str_replace('_', ' ', $audit->action) }}</span>
+                                            <span class="font-semibold text-[var(--text)]">{{ str_replace('_', ' ', (string) $audit->fact?->field) }}</span>
                                             @if ($audit->old_value)
-                                                <span class="text-[#6B6A8F]">From “{{ $audit->old_value }}”</span>
+                                                <span class="text-[var(--muted)]">From “{{ $audit->old_value }}”</span>
                                             @endif
                                             @if ($audit->new_value)
-                                                <span class="text-[#1E1B4B]">To “{{ $audit->new_value }}”</span>
+                                                <span class="text-[var(--text)]">To “{{ $audit->new_value }}”</span>
                                             @endif
                                         </div>
-                                        <span class="text-[12px] font-semibold text-[#6B6A8F]">{{ $audit->created_at?->diffForHumans() }}</span>
+                                        <span class="text-[12px] font-semibold text-[var(--muted)]">{{ $audit->created_at?->diffForHumans() }}</span>
                                     </div>
                                 @endforeach
                             </div>
@@ -766,27 +766,26 @@
 
             {{-- Right Column (Desktop sticky summary card) --}}
             <aside class="hidden lg:col-span-4 lg:sticky lg:top-6 lg:block">
-                <div class="builder-card p-6 space-y-5">
+                <div class="builder-card space-y-5 p-6">
                     <div>
                         <span class="badge-ready">Summary</span>
-                        <h2 class="mt-2 text-2xl font-extrabold text-[#1E1B4B]">{{ $project->business_name }}</h2>
+                        <h2 class="mt-2 text-2xl font-extrabold text-[var(--text)]">{{ $project->business_name }}</h2>
                         @if ($project->city)
-                            <p class="text-[13px] font-semibold text-[#6B6A8F]">{{ $project->city }}</p>
+                            <p class="text-[13px] font-semibold text-[var(--muted)]">{{ $project->city }}</p>
                         @endif
                     </div>
 
                     <div class="grid grid-cols-2 gap-3">
-                        <div class="rounded-2xl bg-[#D7F55C]/45 p-3.5">
-                            <p class="text-[13px] font-semibold text-[#1E1B4B]">Confirmed</p>
-                            <p class="mt-0.5 font-['Bricolage_Grotesque'] text-2xl font-extrabold text-[#1E1B4B]" x-text="summary.confirmed_count"></p>
+                        <div class="rounded-2xl bg-[var(--success-soft)] p-3.5">
+                            <p class="text-[13px] font-semibold text-[var(--success-text)]">Confirmed</p>
+                            <p class="mt-0.5 font-['Bricolage_Grotesque'] text-2xl font-extrabold text-[var(--success-text)]" x-text="summary.confirmed_count"></p>
                         </div>
                         <div
-                            :class="summary.attention_count > 0 ? 'bg-[#F59E0B]/20' : 'bg-[#F5F5FF]'"
+                            :class="summary.attention_count > 0 ? 'bg-[var(--warn-soft)] text-[var(--warn-text)]' : 'builder-surface-2 text-[var(--primary-text)]'"
                             class="rounded-2xl p-3.5"
                         >
-                            <p :class="summary.attention_count > 0 ? 'text-amber-950' : 'text-[#4338F0]'" class="text-[13px] font-semibold">Needs attention</p>
+                            <p class="text-[13px] font-semibold">Needs attention</p>
                             <p
-                                :class="summary.attention_count > 0 ? 'text-amber-950' : 'text-[#4338F0]'"
                                 class="mt-0.5 font-['Bricolage_Grotesque'] text-2xl font-extrabold"
                                 x-text="summary.attention_count"
                             ></p>
@@ -794,7 +793,7 @@
                     </div>
 
                     <p
-                        :class="summary.can_create ? 'text-[#4338F0]' : 'text-amber-900'"
+                        :class="summary.can_create ? 'text-[var(--primary-text)]' : 'text-[var(--warn-text)]'"
                         class="text-[13px] font-semibold"
                         x-text="summary.disabled_hint"
                     ></p>
@@ -824,7 +823,7 @@
             nextTooltipExpr="summary.disabled_hint"
         >
             <x-slot:status>
-                <span :class="summary.can_create ? 'text-[#4338F0]' : 'text-amber-900'" x-text="summary.disabled_hint"></span>
+                <span :class="summary.can_create ? 'text-[var(--primary-text)]' : 'text-[var(--warn-text)]'" x-text="summary.disabled_hint"></span>
             </x-slot:status>
         </x-layout.step-footer>
     </div>

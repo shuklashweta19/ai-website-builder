@@ -143,15 +143,15 @@
             },
             badgeClass(status, skipped = false) {
                 if (skipped) {
-                    return 'border border-[#9B5CF6]/30 bg-[#F5F5FF] text-[#6B6A8F]';
+                    return 'badge-muted';
                 }
                 return {
-                    pending: 'bg-[#F5F5FF] text-[#6B6A8F]',
-                    processing: 'bg-[#4338F0]/15 text-[#4338F0]',
-                    ok: 'bg-[#D7F55C] text-[#1E1B4B]',
-                    blocked: 'bg-[#F59E0B]/20 text-amber-950',
-                    failed: 'bg-[#E11D48]/15 text-[#E11D48]',
-                }[status] || 'bg-[#F5F5FF] text-[#6B6A8F]';
+                    pending: 'badge-muted',
+                    processing: 'badge-info',
+                    ok: 'badge-ready !py-0.5',
+                    blocked: 'badge-warn',
+                    failed: 'badge-danger',
+                }[status] || 'badge-muted';
             },
             badgeLabel(status, skipped = false) {
                 if (skipped) return 'Skipped';
@@ -170,11 +170,11 @@
         <div class="builder-card p-6 sm:p-8">
             <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                 <div class="min-w-0">
-                    <p class="text-[13px] font-semibold uppercase tracking-wider text-[#4338F0]">{{ $project->business_name }}@if ($project->city) · {{ $project->city }}@endif</p>
-                    <h1 class="mt-1 text-3xl font-extrabold text-[#1E1B4B] sm:text-4xl">
+                    <p class="text-[13px] font-semibold uppercase tracking-wider text-[var(--primary-text)]">{{ $project->business_name }}@if ($project->city) · {{ $project->city }}@endif</p>
+                    <h1 class="mt-1 text-3xl font-extrabold text-[var(--text)] sm:text-4xl">
                         Getting to know your business
                     </h1>
-                    <p class="mt-1.5 text-base text-[#6B6A8F]">
+                    <p class="mt-1.5 text-base text-[var(--muted)]">
                         We're reading everything you shared so your website starts with real facts.
                     </p>
                 </div>
@@ -187,14 +187,14 @@
                         class="btn-secondary !min-h-[40px] !text-xs"
                     >
                         <span x-show="!copiedTokenUrl">Copy return link</span>
-                        <span x-show="copiedTokenUrl" x-cloak class="text-[#4338F0]">✓ Copied!</span>
+                        <span x-show="copiedTokenUrl" x-cloak class="text-[var(--primary-text)]">✓ Copied!</span>
                     </button>
                     <button
                         type="button"
                         @click="fetchStatus()"
                         title="Check status right now"
                         aria-label="Refresh reading progress"
-                        class="flex h-10 w-10 items-center justify-center rounded-full border border-[#4338F0]/30 bg-white text-[#4338F0] transition hover:bg-[#F5F5FF]"
+                        class="builder-surface flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-strong)] text-[var(--primary-text)] transition hover:bg-[var(--surface-2)]"
                     >
                         <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
                             <path d="M23 4v6h-6" />
@@ -211,21 +211,21 @@
             <div class="flex items-center gap-3">
                 <template x-if="!payload.all_done">
                     <svg class="animate-pulse-shape h-8 w-8 shrink-0" viewBox="0 0 40 40" fill="none" aria-hidden="true">
-                        <circle cx="20" cy="20" r="17" fill="#D7F55C" />
-                        <circle cx="20" cy="20" r="9" fill="#4338F0" />
+                        <circle cx="20" cy="20" r="17" fill="var(--highlight)" />
+                        <circle cx="20" cy="20" r="9" fill="var(--primary)" />
                     </svg>
                 </template>
-                <span class="text-sm font-bold text-[#1E1B4B]" x-text="payload.all_done ? 'All finished! Ready for your review.' : 'Reading what you shared — this takes just a moment…'"></span>
+                <span class="text-sm font-bold text-[var(--text)]" x-text="payload.all_done ? 'All finished! Ready for your review.' : 'Reading what you shared — this takes just a moment…'"></span>
             </div>
 
             <div class="flex flex-wrap items-center gap-2 text-[13px] font-semibold">
                 <span class="badge-ready">
                     <span x-text="displayedOk"></span> ready
                 </span>
-                <span x-show="displayedIssues > 0" class="rounded-full bg-[#F59E0B]/20 px-3 py-1 text-amber-950">
+                <span x-show="displayedIssues > 0" class="badge-warn px-3 py-1">
                     <span x-text="displayedIssues"></span> need a quick look
                 </span>
-                <span x-show="displayedReading > 0" class="rounded-full bg-[#4338F0]/15 px-3 py-1 text-[#4338F0]">
+                <span x-show="displayedReading > 0" class="badge-info px-3 py-1">
                     <span x-text="displayedReading"></span> reading
                 </span>
             </div>
@@ -235,12 +235,12 @@
         <template x-if="payload.counts.total === 0">
             <div class="builder-card flex flex-col items-center p-10 text-center">
                 <svg class="animate-pulse-shape mb-4 h-20 w-20" viewBox="0 0 80 80" fill="none" aria-hidden="true">
-                    <circle cx="40" cy="40" r="32" fill="#D7F55C" fill-opacity="0.6" />
-                    <rect x="22" y="24" width="36" height="32" rx="10" fill="#FFFFFF" stroke="#4338F0" stroke-width="2.5" />
-                    <circle cx="40" cy="40" r="6" fill="#4338F0" />
+                    <circle cx="40" cy="40" r="32" fill="var(--highlight)" fill-opacity="0.4" />
+                    <rect x="22" y="24" width="36" height="32" rx="10" fill="var(--surface)" stroke="var(--primary)" stroke-width="2.5" />
+                    <circle cx="40" cy="40" r="6" fill="var(--primary)" />
                 </svg>
-                <h2 class="text-xl font-bold text-[#1E1B4B]">No links or files were shared yet</h2>
-                <p class="mt-1 text-sm text-[#6B6A8F]">Go back to add a menu, photo, or link — or head straight to type details yourself.</p>
+                <h2 class="text-xl font-bold text-[var(--text)]">No links or files were shared yet</h2>
+                <p class="mt-1 text-sm text-[var(--muted)]">Go back to add a menu, photo, or link — or head straight to type details yourself.</p>
             </div>
         </template>
 
@@ -248,49 +248,49 @@
         <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
             <template x-for="source in payload.sources" :key="source.id">
                 <article
-                    :class="source.status === 'blocked' ? '!border-[#F59E0B]/60 bg-amber-50/40' : (source.status === 'failed' ? '!border-[#E11D48]/45 bg-rose-50/40' : '')"
+                    :class="source.status === 'blocked' ? '!border-[var(--warn)]/60 !bg-[var(--warn-soft)]' : (source.status === 'failed' ? '!border-[var(--danger)]/50 !bg-[var(--danger-soft)]' : '')"
                     class="builder-card builder-card-hover min-w-0 p-5"
                 >
                     <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
                         <div class="min-w-0 flex-1 space-y-2">
                             <div class="flex flex-wrap items-center gap-2">
-                                <span class="rounded-full bg-[#F5F5FF] px-2.5 py-0.5 text-[12px] font-bold uppercase tracking-wide text-[#4338F0]" x-text="source.type"></span>
-                                <h3 class="truncate text-lg font-bold text-[#1E1B4B]" x-text="source.label"></h3>
+                                <span class="badge-info px-2.5 py-0.5 text-[12px] font-bold uppercase tracking-wide" x-text="source.type"></span>
+                                <h3 class="truncate text-lg font-bold text-[var(--text)]" x-text="source.label"></h3>
                                 <span :class="badgeClass(source.status, source.skipped)" class="inline-flex items-center gap-1.5 rounded-full px-3 py-0.5 text-[13px] font-semibold">
-                                    <span x-show="source.status === 'processing'" class="h-2 w-2 animate-ping rounded-full bg-[#4338F0]"></span>
+                                    <span x-show="source.status === 'processing'" class="h-2 w-2 animate-ping rounded-full bg-[var(--primary)]"></span>
                                     <span x-text="badgeLabel(source.status, source.skipped)"></span>
                                 </span>
                             </div>
 
                             <template x-if="source.url">
-                                <p class="truncate text-[13px] font-semibold text-[#6B6A8F]" x-text="source.url"></p>
+                                <p class="truncate text-[13px] font-semibold text-[var(--muted)]" x-text="source.url"></p>
                             </template>
 
                             <template x-if="source.status === 'ok'">
                                 <div class="space-y-1.5">
-                                    <p x-show="!source.skipped" class="text-[13px] font-semibold text-[#6B6A8F]">
+                                    <p x-show="!source.skipped" class="text-[13px] font-semibold text-[var(--muted)]">
                                         Found
-                                        <span class="font-bold text-[#1E1B4B]" x-text="source.facts_count"></span> facts
-                                        <span x-show="source.menu_items_count > 0"> · <span class="font-bold text-[#1E1B4B]" x-text="source.menu_items_count"></span> menu items</span>
-                                        <span x-show="source.candidates_count > 0"> · <span class="font-bold text-[#1E1B4B]" x-text="source.candidates_count"></span> listings</span>
+                                        <span class="font-bold text-[var(--text)]" x-text="source.facts_count"></span> facts
+                                        <span x-show="source.menu_items_count > 0"> · <span class="font-bold text-[var(--text)]" x-text="source.menu_items_count"></span> menu items</span>
+                                        <span x-show="source.candidates_count > 0"> · <span class="font-bold text-[var(--text)]" x-text="source.candidates_count"></span> listings</span>
                                     </p>
                                     <template x-if="source.note">
-                                        <p class="rounded-2xl border border-[#9B5CF6]/20 bg-[#F5F5FF] px-3.5 py-2 text-[13px] font-semibold text-[#1E1B4B]" x-text="source.note"></p>
+                                        <p class="builder-surface-2 rounded-2xl border px-3.5 py-2 text-[13px] font-semibold text-[var(--text)]" x-text="source.note"></p>
                                     </template>
                                 </div>
                             </template>
 
                             <template x-if="source.error">
                                 <div class="space-y-0.5">
-                                    <p class="text-sm font-semibold leading-relaxed" :class="source.status === 'blocked' ? 'text-amber-950' : 'text-[#E11D48]'" x-text="source.error"></p>
+                                    <p class="text-sm font-semibold leading-relaxed" :class="source.status === 'blocked' ? 'text-[var(--warn-text)]' : 'text-[var(--danger-text)]'" x-text="source.error"></p>
                                     <template x-if="source.error_reason">
-                                        <p class="text-[13px] font-semibold text-[#6B6A8F]" x-text="source.error_reason"></p>
+                                        <p class="text-[13px] font-semibold text-[var(--muted)]" x-text="source.error_reason"></p>
                                     </template>
                                 </div>
                             </template>
 
                             <template x-if="source.raw_text_preview">
-                                <p class="mt-2 break-words rounded-2xl bg-[#F5F5FF]/85 p-3 text-[13px] font-semibold text-[#6B6A8F]" x-text="source.raw_text_preview"></p>
+                                <p class="builder-surface-2 mt-2 break-words rounded-2xl p-3 text-[13px] font-semibold text-[var(--muted)]" x-text="source.raw_text_preview"></p>
                             </template>
                         </div>
 
@@ -298,7 +298,7 @@
                             <template x-if="source.status === 'failed'">
                                 <div class="flex items-center gap-2">
                                     <template x-if="cooldownRemaining(source.id) > 0">
-                                        <span class="text-[13px] font-semibold text-[#6B6A8F]" x-text="`Wait ${cooldownRemaining(source.id)}s`"></span>
+                                        <span class="text-[13px] font-semibold text-[var(--muted)]" x-text="`Wait ${cooldownRemaining(source.id)}s`"></span>
                                     </template>
                                     <button
                                         type="button"
@@ -315,8 +315,8 @@
                     </div>
 
                     <template x-if="source.status === 'blocked' || (source.status === 'failed' && (source.type === 'website' || source.type === 'social' || source.type === 'pdf' || source.type === 'image'))">
-                        <div class="mt-4 rounded-2xl border border-[#9B5CF6]/20 bg-white p-4">
-                            <label :for="`paste-${source.id}`" class="block text-[13px] font-semibold text-[#1E1B4B]">
+                        <div class="builder-surface mt-4 rounded-2xl border p-4">
+                            <label :for="`paste-${source.id}`" class="block text-[13px] font-semibold text-[var(--text)]">
                                 <span x-text="source.type === 'social' ? 'Paste your bio or page info below' : 'Or type details from this item'"></span>
                             </label>
                             <textarea
@@ -324,9 +324,9 @@
                                 x-model="pasteTextById[source.id]"
                                 rows="3"
                                 placeholder="Paste your bio, services, pricing, address, or phone number here…"
-                                class="mt-2 w-full rounded-2xl border border-[#9B5CF6]/35 px-3.5 py-2 text-sm text-[#1E1B4B] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#4338F0]"
+                                class="builder-input mt-2 w-full rounded-2xl px-3.5 py-2 text-sm"
                             ></textarea>
-                            <p x-show="errorById[source.id]" class="mt-1 text-[13px] font-semibold text-[#E11D48]" x-text="errorById[source.id]"></p>
+                            <p x-show="errorById[source.id]" class="mt-1 text-[13px] font-semibold text-[var(--danger-text)]" x-text="errorById[source.id]"></p>
                             <div class="mt-2.5 flex justify-end">
                                 <button
                                     type="button"
@@ -354,7 +354,7 @@
         >
             <x-slot:status>
                 <span x-show="!payload.all_done">Next unlocks when reading finishes</span>
-                <span x-show="payload.all_done" x-cloak class="text-[#4338F0]">Ready to review your facts</span>
+                <span x-show="payload.all_done" x-cloak class="text-[var(--primary-text)]">Ready to review your facts</span>
             </x-slot:status>
         </x-layout.step-footer>
     </div>

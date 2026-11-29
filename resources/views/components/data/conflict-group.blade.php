@@ -35,41 +35,41 @@
             }
         }
     }"
-    class="rounded-[20px] border-2 bg-amber-50/45 p-5 shadow-[0_10px_28px_-10px_rgba(245,158,11,0.18)] transition sm:p-6"
-    :class="resolved ? 'border-[#9B5CF6]/25 bg-white/95' : 'border-[#F59E0B]/60'"
+    class="p-5 transition sm:p-6"
+    :class="resolved ? 'builder-card' : 'builder-conflict-card'"
 >
     {{-- Collapsed 1-line summary after AJAX resolution --}}
     <div x-show="resolved" x-cloak class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex flex-wrap items-center gap-2.5">
             <span class="badge-ready">✓ Saved</span>
-            <h3 class="text-lg font-bold text-[#1E1B4B]">{{ $conflict['field_label'] }}</h3>
-            <span class="text-sm font-semibold text-[#6B6A8F]" x-text="resolvedSummary"></span>
+            <h3 class="text-lg font-bold text-[var(--text)]">{{ $conflict['field_label'] }}</h3>
+            <span class="text-sm font-semibold text-[var(--muted)]" x-text="resolvedSummary"></span>
         </div>
         <button
             type="button"
             @click="resolved = false"
-            class="rounded-full px-3 py-1 text-[13px] font-semibold text-[#4338F0] hover:bg-[#F5F5FF]"
+            class="btn-quiet px-3 py-1"
         >
             Edit
         </button>
     </div>
 
     <div x-show="!resolved">
-        <div class="flex flex-wrap items-start justify-between gap-3 border-b border-[#F59E0B]/30 pb-4">
+        <div class="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--warn)]/35 pb-4">
             <div>
                 <div class="flex flex-wrap items-center gap-2">
-                    <span class="inline-flex items-center rounded-full bg-[#F59E0B]/20 px-3 py-0.5 text-[13px] font-semibold text-amber-950">
+                    <span class="badge-warn px-3 py-0.5 text-[13px]">
                         {{ count($conflict['candidates']) }} different answers found
                     </span>
                 </div>
-                <h3 class="mt-1.5 text-xl font-bold text-[#1E1B4B]">{{ $conflict['field_label'] }}</h3>
-                <p class="text-[13px] font-semibold text-[#6B6A8F]">
+                <h3 class="mt-1.5 text-xl font-bold text-[var(--text)]">{{ $conflict['field_label'] }}</h3>
+                <p class="text-[13px] font-semibold text-[var(--muted)]">
                     Compare where each answer came from and choose the one you want on your site.
                 </p>
             </div>
         </div>
 
-        <p x-show="errorMsg" x-cloak role="alert" class="mt-3 rounded-xl border border-[#E11D48]/30 bg-rose-50 px-3 py-2 text-[13px] font-semibold text-[#E11D48]" x-text="errorMsg"></p>
+        <p x-show="errorMsg" x-cloak role="alert" class="builder-alert-danger mt-3 rounded-xl px-3 py-2 text-[13px] font-semibold" x-text="errorMsg"></p>
 
         <div class="mt-4 grid gap-4 md:grid-cols-2">
             @foreach ($conflict['candidates'] as $idx => $candidate)
@@ -94,13 +94,13 @@
                 @endphp
                 <div
                     @click="mode = 'choose'; selectedNormalized = @js($candidate['normalized_value'])"
-                    :class="(mode === 'choose' && selectedNormalized === @js($candidate['normalized_value'])) ? '!border-2 !border-[#4338F0] ring-4 ring-[#D7F55C]/55 bg-white' : 'bg-white/95'"
+                    :class="(mode === 'choose' && selectedNormalized === @js($candidate['normalized_value'])) ? '!border-2 !border-[var(--primary)] ring-4 ring-[var(--highlight)]/45' : ''"
                     class="builder-card builder-card-hover flex cursor-pointer flex-col justify-between p-4"
                 >
                     <div>
                         <div class="flex items-start justify-between gap-2">
                             <div class="min-w-0">
-                                <p class="break-words text-base font-bold text-[#1E1B4B]">{{ $candidate['display_value'] }}</p>
+                                <p class="break-words text-base font-bold text-[var(--text)]">{{ $candidate['display_value'] }}</p>
                             </div>
                             @if ($candidate['is_suggested'])
                                 <div
@@ -112,16 +112,16 @@
                                     <span class="badge-ready cursor-help shadow-sm">
                                         Suggested
                                     </span>
-                                    <p class="mt-1 text-[12px] font-semibold text-[#4338F0]">Our best guess, you decide</p>
+                                    <p class="mt-1 text-[12px] font-semibold text-[var(--primary-text)]">Our best guess, you decide</p>
 
                                     <div
                                         x-show="why"
                                         x-cloak
                                         role="tooltip"
-                                        class="pointer-events-none absolute right-0 top-full z-20 mt-1.5 w-56 rounded-2xl border border-[#9B5CF6]/30 bg-white p-3 text-left shadow-xl"
+                                        class="builder-popover pointer-events-none absolute right-0 top-full z-20 mt-1.5 w-56 rounded-2xl p-3 text-left"
                                     >
-                                        <p class="text-[12px] font-bold text-[#1E1B4B]">Why suggested?</p>
-                                        <ul class="mt-1 space-y-0.5 text-[12px] font-semibold text-[#6B6A8F]">
+                                        <p class="text-[12px] font-bold text-[var(--text)]">Why suggested?</p>
+                                        <ul class="mt-1 space-y-0.5 text-[12px] font-semibold text-[var(--muted)]">
                                             @foreach ($evidenceLabels as $chip)
                                                 <li>• {{ $chip }}</li>
                                             @endforeach
@@ -133,26 +133,26 @@
 
                         <div class="mt-3 flex flex-wrap items-center gap-1.5 text-[13px] font-semibold">
                             @foreach ($evidenceLabels as $chip)
-                                <span class="rounded-full border border-[#9B5CF6]/25 bg-[#F5F5FF] px-2.5 py-0.5 text-[#1E1B4B]">
+                                <span class="builder-surface-2 rounded-full border border-[var(--border)] px-2.5 py-0.5 text-[var(--text)]">
                                     {{ $chip }}
                                 </span>
                             @endforeach
-                            <span class="rounded-full bg-[#F5F5FF] px-2.5 py-0.5 text-[#6B6A8F]">
+                            <span class="builder-surface-2 rounded-full px-2.5 py-0.5 text-[var(--muted)]">
                                 {{ $candidate['freshest_human'] === 'Freshness: unknown' ? 'Freshness: unknown' : 'Updated ' . $candidate['freshest_human'] }}
                             </span>
                         </div>
 
-                        <div class="mt-3 space-y-2 border-t border-[#9B5CF6]/15 pt-2.5">
+                        <div class="mt-3 space-y-2 border-t border-[var(--border)] pt-2.5">
                             @foreach ($candidate['sources'] as $src)
                                 <div class="text-[13px]">
                                     <div class="flex flex-wrap items-center justify-between gap-1">
                                         <x-feedback.source-badge :label="$src['label']" :type="$src['type']" />
-                                        <span class="text-[12px] font-semibold text-[#6B6A8F]">
+                                        <span class="text-[12px] font-semibold text-[var(--muted)]">
                                             {{ $src['freshness_human'] }}
                                         </span>
                                     </div>
                                     @if (!empty($src['evidence']))
-                                        <blockquote class="mt-1 border-l-2 border-[#4338F0]/40 pl-2 text-[13px] font-semibold italic text-[#6B6A8F]">
+                                        <blockquote class="mt-1 border-l-2 border-[var(--primary)]/50 pl-2 text-[13px] font-semibold italic text-[var(--muted)]">
                                             “{{ $src['evidence'] }}”
                                         </blockquote>
                                     @endif
@@ -165,7 +165,7 @@
                         action="{{ route('projects.review.conflicts', $project->token) }}"
                         method="POST"
                         @submit.prevent="resolveWith({ field: @js($conflict['field']), resolution: 'choose', normalized_value: @js($candidate['normalized_value']) }, @js($btnKey), @js($candidate['display_value']))"
-                        class="mt-3 border-t border-[#9B5CF6]/15 pt-3"
+                        class="mt-3 border-t border-[var(--border)] pt-3"
                     >
                         @csrf
                         <input type="hidden" name="field" value="{{ $conflict['field'] }}">
@@ -191,7 +191,7 @@
             @endforeach
         </div>
 
-        <div class="mt-4 flex flex-col gap-3 rounded-2xl border border-[#9B5CF6]/20 bg-white p-4 sm:flex-row sm:items-end sm:justify-between">
+        <div class="builder-surface mt-4 flex flex-col gap-3 rounded-2xl border p-4 sm:flex-row sm:items-end sm:justify-between">
             @if ($conflict['allow_both'])
                 <form
                     action="{{ route('projects.review.conflicts', $project->token) }}"
@@ -203,12 +203,12 @@
                     <input type="hidden" name="field" value="{{ $conflict['field'] }}">
                     <input type="hidden" name="resolution" value="both">
                     <div>
-                        <label for="primary-{{ $conflict['field'] }}" class="block text-[13px] font-semibold text-[#6B6A8F]">Main one to highlight if keeping both</label>
+                        <label for="primary-{{ $conflict['field'] }}" class="block text-[13px] font-semibold text-[var(--muted)]">Main one to highlight if keeping both</label>
                         <select
                             id="primary-{{ $conflict['field'] }}"
                             name="primary_normalized"
                             x-model="primaryNormalized"
-                            class="mt-1 min-h-[40px] rounded-full border border-[#9B5CF6]/35 bg-white px-3.5 py-1.5 text-xs font-semibold text-[#1E1B4B]"
+                            class="builder-input mt-1 min-h-[40px] rounded-full px-3.5 py-1.5 text-xs font-semibold"
                         >
                             @foreach ($conflict['candidates'] as $candidate)
                                 <option value="{{ $candidate['normalized_value'] }}">{{ \Illuminate\Support\Str::limit($candidate['display_value'], 40) }}</option>
@@ -218,7 +218,7 @@
                     <button
                         type="submit"
                         :disabled="busyKey === 'both'"
-                        class="rounded-full px-3 py-2 text-[13px] font-semibold text-[#4338F0] hover:bg-[#F5F5FF] disabled:opacity-60"
+                        class="btn-quiet px-3 py-2"
                     >
                         <span x-show="busyKey !== 'both'">Keep both</span>
                         <span x-show="busyKey === 'both'" x-cloak>Saving…</span>
@@ -236,7 +236,7 @@
                 <input type="hidden" name="field" value="{{ $conflict['field'] }}">
                 <input type="hidden" name="resolution" value="custom">
                 <div class="min-w-[180px] flex-1 sm:max-w-xs">
-                    <label for="custom-{{ $conflict['field'] }}" class="block text-[13px] font-semibold text-[#6B6A8F]">Or type your own answer</label>
+                    <label for="custom-{{ $conflict['field'] }}" class="block text-[13px] font-semibold text-[var(--muted)]">Or type your own answer</label>
                     <input
                         id="custom-{{ $conflict['field'] }}"
                         name="custom_value"
@@ -244,13 +244,13 @@
                         required
                         x-model="customValue"
                         placeholder="Type verified {{ strtolower($conflict['field_label']) }}…"
-                        class="mt-1 min-h-[40px] w-full rounded-full border border-[#9B5CF6]/35 px-3.5 py-1.5 text-xs text-[#1E1B4B]"
+                        class="builder-input mt-1 min-h-[40px] w-full rounded-full px-3.5 py-1.5 text-xs"
                     >
                 </div>
                 <button
                     type="submit"
                     :disabled="busyKey === 'custom'"
-                    class="rounded-full px-3 py-2 text-[13px] font-semibold text-[#4338F0] hover:bg-[#F5F5FF] disabled:opacity-60"
+                    class="btn-quiet px-3 py-2"
                 >
                     <span x-show="busyKey !== 'custom'">Save my answer</span>
                     <span x-show="busyKey === 'custom'" x-cloak>Saving…</span>

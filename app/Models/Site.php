@@ -15,6 +15,7 @@ class Site extends Model
         'project_id',
         'slug',
         'theme',
+        'dark_mode',
         'published_at',
         'trust_score',
     ];
@@ -22,6 +23,7 @@ class Site extends Model
     protected function casts(): array
     {
         return [
+            'dark_mode' => 'boolean',
             'published_at' => 'datetime',
             'trust_score' => 'float',
         ];

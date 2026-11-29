@@ -55,17 +55,17 @@
 >
     <div x-show="done" x-cloak class="flex items-center justify-between gap-2 text-sm">
         <div>
-            <span class="font-bold text-[#1E1B4B]">{{ $meta['label'] }}</span>
+            <span class="font-bold text-[var(--text)]">{{ $meta['label'] }}</span>
             <span class="badge-ready ml-2" x-text="doneLabel"></span>
         </div>
-        <button type="button" @click="done = false" class="text-[13px] font-semibold text-[#4338F0] hover:underline">Edit</button>
+        <button type="button" @click="done = false" class="btn-quiet px-2.5 py-1">Edit</button>
     </div>
 
     <div x-show="!done">
         <div class="flex items-start justify-between gap-2">
             <div>
-                <h3 class="text-base font-bold text-[#1E1B4B]">{{ $meta['label'] }}</h3>
-                <p class="mt-0.5 text-[13px] font-semibold text-[#6B6A8F]">{{ $meta['hint'] }}</p>
+                <h3 class="text-base font-bold text-[var(--text)]">{{ $meta['label'] }}</h3>
+                <p class="mt-0.5 text-[13px] font-semibold text-[var(--muted)]">{{ $meta['hint'] }}</p>
             </div>
             <form action="{{ route('projects.review.missing.skip', $project->token) }}" method="POST" @submit.prevent="skipGap()">
                 @csrf
@@ -73,7 +73,7 @@
                 <button
                     type="submit"
                     :disabled="busySkip"
-                    class="rounded-full px-2.5 py-1 text-[13px] font-semibold text-[#6B6A8F] hover:bg-[#F5F5FF] hover:text-[#4338F0] disabled:opacity-60"
+                    class="btn-quiet px-2.5 py-1 text-[var(--muted)] hover:text-[var(--primary-text)]"
                 >
                     <span x-show="!busySkip">Skip</span>
                     <span x-show="busySkip" x-cloak>…</span>
@@ -92,7 +92,7 @@
                 required
                 x-model="val"
                 placeholder="{{ $meta['placeholder'] }}"
-                class="min-h-[44px] flex-1 rounded-2xl border border-[#9B5CF6]/35 bg-white px-3.5 py-2 text-sm text-[#1E1B4B] placeholder:text-[#6B6A8F]/65 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#4338F0]"
+                class="builder-input min-h-[44px] flex-1 rounded-2xl px-3.5 py-2 text-sm"
             >
             <button
                 type="submit"
@@ -111,6 +111,6 @@
             </button>
         </form>
 
-        <p x-show="errorMsg" x-cloak role="alert" class="mt-2 text-[13px] font-semibold text-[#E11D48]" x-text="errorMsg"></p>
+        <p x-show="errorMsg" x-cloak role="alert" class="mt-2 text-[13px] font-semibold text-[var(--danger-text)]" x-text="errorMsg"></p>
     </div>
 </div>

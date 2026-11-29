@@ -95,6 +95,7 @@ class EditorController extends Controller
         $previewTheme = is_string($requestedTheme) && in_array($requestedTheme, $validThemes, true)
             ? $requestedTheme
             : null;
+        $previewDark = $request->has('dark') ? $request->boolean('dark') : null;
         $usableFacts = $project->facts()
             ->usable()
             ->with('source')
@@ -110,6 +111,7 @@ class EditorController extends Controller
             'project' => $project,
             'site' => $site,
             'themeKey' => $previewTheme ?? $site->theme,
+            'previewDark' => $previewDark,
             'sections' => $site->sections->where('visible', true)->values(),
             'usableFacts' => $usableFacts,
             'imagesById' => $imagesById,
@@ -128,13 +130,27 @@ class EditorController extends Controller
         }
 
         $data = $request->validate([
-            'theme' => ['required', 'string', Rule::in(array_keys(config('themes.presets', [])))],
+            'theme' => ['sometimes', 'required', 'string', Rule::in(array_keys(config('themes.presets', [])))],
+            'dark_mode' => ['sometimes', 'boolean'],
         ]);
 
-        $site->update(['theme' => $data['theme']]);
+        if ($data === []) {
+            return response()->json(['message' => 'Provide a theme or dark_mode preference.'], 422);
+        }
+
+        $updates = [];
+        if (array_key_exists('theme', $data)) {
+            $updates['theme'] = $data['theme'];
+        }
+        if (array_key_exists('dark_mode', $data)) {
+            $updates['dark_mode'] = (bool) $data['dark_mode'];
+        }
+
+        $site->update($updates);
 
         return response()->json([
             'theme' => $site->theme,
+            'dark_mode' => (bool) $site->dark_mode,
         ]);
     }
 

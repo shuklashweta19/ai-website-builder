@@ -10,7 +10,13 @@
                 if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
                     return;
                 }
-                const colors = ['#4338F0', '#D7F55C', '#9B5CF6', '#F9A8D4'];
+                const rootStyles = getComputedStyle(document.documentElement);
+                const colors = [
+                    rootStyles.getPropertyValue('--primary').trim() || '#4338F0',
+                    rootStyles.getPropertyValue('--highlight').trim() || '#D7F55C',
+                    rootStyles.getPropertyValue('--secondary').trim() || '#9B5CF6',
+                    rootStyles.getPropertyValue('--pink').trim() || '#F9A8D4',
+                ];
                 this.confettiPieces = Array.from({ length: 24 }, (_, idx) => ({
                     id: idx,
                     left: `${5 + ((idx * 3.9) % 90)}%`,
@@ -45,26 +51,26 @@
 
         {{-- Success Card --}}
         <section class="builder-card p-6 sm:p-8">
-            <div class="flex flex-col justify-between gap-4 border-b border-[#9B5CF6]/15 pb-5 sm:flex-row sm:items-center">
+            <div class="flex flex-col justify-between gap-4 border-b border-[var(--border)] pb-5 sm:flex-row sm:items-center">
                 <div>
                     <span class="badge-ready">Live &amp; ready</span>
-                    <h1 class="mt-2 text-3xl font-extrabold text-[#1E1B4B]">You're live! Share it with the world</h1>
-                    <p class="mt-1 text-base text-[#6B6A8F]">
+                    <h1 class="mt-2 text-3xl font-extrabold text-[var(--text)]">You're live! Share it with the world</h1>
+                    <p class="mt-1 text-base text-[var(--muted)]">
                         {{ $project->business_name }} · Published {{ $site->published_at?->diffForHumans() ?? 'just now' }}
                     </p>
                 </div>
 
-                <div class="rounded-[20px] border border-[#9B5CF6]/25 bg-[#F5F5FF] px-5 py-3.5 text-center">
-                    <p class="text-[13px] font-bold uppercase tracking-wider text-[#4338F0]">Accuracy</p>
-                    <p class="font-['Bricolage_Grotesque'] text-3xl font-extrabold text-[#1E1B4B]">{{ $summary['trust_score'] }}%</p>
-                    <p class="text-[13px] font-semibold text-[#6B6A8F]">every claim checked against your facts</p>
+                <div class="builder-surface-2 rounded-[20px] border px-5 py-3.5 text-center">
+                    <p class="text-[13px] font-bold uppercase tracking-wider text-[var(--primary-text)]">Accuracy</p>
+                    <p class="font-['Bricolage_Grotesque'] text-3xl font-extrabold text-[var(--text)]">{{ $summary['trust_score'] }}%</p>
+                    <p class="text-[13px] font-semibold text-[var(--muted)]">every claim checked against your facts</p>
                 </div>
             </div>
 
             <div class="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center">
-                <div class="min-w-0 flex-1 rounded-2xl border border-[#9B5CF6]/25 bg-[#F5F5FF] px-4 py-3">
-                    <p class="text-[13px] font-semibold uppercase tracking-wider text-[#6B6A8F]">Your website link</p>
-                    <p class="mt-0.5 truncate text-base font-bold text-[#4338F0]">{{ $publicUrl }}</p>
+                <div class="builder-surface-2 min-w-0 flex-1 rounded-2xl border px-4 py-3">
+                    <p class="text-[13px] font-semibold uppercase tracking-wider text-[var(--muted)]">Your website link</p>
+                    <p class="mt-0.5 truncate text-base font-bold text-[var(--primary-text)]">{{ $publicUrl }}</p>
                 </div>
 
                 <div class="flex shrink-0 flex-wrap items-center gap-2">
@@ -75,7 +81,7 @@
                         class="btn-secondary !min-h-[44px]"
                     >
                         <span x-show="!copiedUrl">Copy URL</span>
-                        <span x-show="copiedUrl" x-cloak class="text-[#4338F0]">✓ Copied!</span>
+                        <span x-show="copiedUrl" x-cloak class="text-[var(--primary-text)]">✓ Copied!</span>
                     </button>
                     <a
                         href="{{ $publicUrl }}"
@@ -93,19 +99,19 @@
         {{-- Light Launch Kit (QR + WhatsApp side by side on desktop) --}}
         <section aria-labelledby="heading-launch-kit" class="space-y-4">
             <div>
-                <h2 id="heading-launch-kit" class="text-2xl font-extrabold text-[#1E1B4B]">Launch Kit</h2>
-                <p class="text-base text-[#6B6A8F]">Everything you need to tell people about your new site.</p>
+                <h2 id="heading-launch-kit" class="text-2xl font-extrabold text-[var(--text)]">Launch Kit</h2>
+                <p class="text-base text-[var(--muted)]">Everything you need to tell people about your new site.</p>
             </div>
 
             <div class="grid gap-5 md:grid-cols-12">
-                {{-- QR Code Card --}}
+                {{-- QR Code Card: stays dark-on-white inside a white rounded tile so it always scans --}}
                 <div class="builder-card builder-card-hover flex flex-col items-center justify-between p-6 text-center md:col-span-5">
                     <div class="space-y-1.5">
-                        <h3 class="text-lg font-bold text-[#1E1B4B]">Scan QR Code</h3>
-                        <p class="text-[13px] font-semibold text-[#6B6A8F]">Opens <code>/s/{{ $site->slug }}</code></p>
+                        <h3 class="text-lg font-bold text-[var(--text)]">Scan QR Code</h3>
+                        <p class="text-[13px] font-semibold text-[var(--muted)]">Opens <code>/s/{{ $site->slug }}</code></p>
                     </div>
 
-                    <div class="my-4 rounded-[20px] border border-[#9B5CF6]/25 bg-white p-4 shadow-sm">
+                    <div class="builder-qr-tile my-4 p-4 shadow-sm">
                         {!! $qrSvg !!}
                     </div>
 
@@ -132,8 +138,8 @@
                 <div class="builder-card builder-card-hover flex flex-col justify-between p-6 md:col-span-7">
                     <div class="space-y-3">
                         <div>
-                            <h3 class="text-lg font-bold text-[#1E1B4B]">Ready-to-copy WhatsApp message</h3>
-                            <p class="text-[13px] font-semibold text-[#6B6A8F]">Written using only the details you confirmed.</p>
+                            <h3 class="text-lg font-bold text-[var(--text)]">Ready-to-copy WhatsApp message</h3>
+                            <p class="text-[13px] font-semibold text-[var(--muted)]">Written using only the details you confirmed.</p>
                         </div>
 
                         <label for="wa-message" class="sr-only">WhatsApp share message</label>
@@ -141,7 +147,7 @@
                             id="wa-message"
                             x-model="whatsAppMessage"
                             rows="6"
-                            class="w-full rounded-2xl border border-[#9B5CF6]/30 bg-[#F5F5FF]/70 p-3.5 text-sm text-[#1E1B4B] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#4338F0]"
+                            class="builder-input w-full rounded-2xl p-3.5 text-sm"
                         ></textarea>
                     </div>
 
@@ -152,7 +158,7 @@
                             class="btn-secondary !min-h-[42px] !text-xs"
                         >
                             <span x-show="!copiedWhatsApp">Copy message</span>
-                            <span x-show="copiedWhatsApp" x-cloak class="text-[#4338F0]">✓ Copied!</span>
+                            <span x-show="copiedWhatsApp" x-cloak class="text-[var(--primary-text)]">✓ Copied!</span>
                         </button>
                         <a
                             :href="`https://wa.me/?text=${encodeURIComponent(whatsAppMessage)}`"
@@ -176,7 +182,7 @@
             :nextExternal="true"
         >
             <x-slot:status>
-                <span class="text-[#4338F0]">Published at <code>/s/{{ $site->slug }}</code></span>
+                <span class="text-[var(--primary-text)]">Published at <code>/s/{{ $site->slug }}</code></span>
             </x-slot:status>
         </x-layout.step-footer>
     </div>
