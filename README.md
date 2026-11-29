@@ -1,162 +1,170 @@
 # AI Builds My Website (`ai-website-builder`)
 
-A facts-first AI website builder built with **Laravel 11**, **MySQL**, **Blade**, **Tailwind CSS**, **Alpine.js**, **Vite**, and the **Google Gemini API**.
+A facts-first AI website builder powered by **Laravel 11**, **MySQL**, **Blade**, **Tailwind CSS**, **Alpine.js**, **Vite**, and the **Google Gemini API**. It gathers details from business links, PDFs, photos, and notes, verifies conflicts and menu prices with the owner before generation, and publishes a verified website with Trust Receipts.
 
-**Golden Rule:** Never invent facts. Every business detail, price, phone number, address, and quote is tracked to its source, conflicts are resolved by the owner with deterministic evidence scoring, and every generated or manually edited sentence is verified by a deterministic PHP `FactChecker` (**Trust Receipts**).
+**Golden Rule:** Never invent facts — every business claim, price, phone number, address, and opening hour comes from an inspected source or is explicitly requested from the owner.
+
+---
+
+## Live Demo & Links
+
+- **Live app:** https://ai-website-builder-production-d10a9557.up.railway.app
+- **Demo video:** `[VIDEO LINK, I will add it]`
+- **Repository:** https://github.com/shuklashweta19/ai-website-builder
+
+> Note: The live app runs on a trial hosting plan with free-tier AI and search limits and may be paused later.
 
 ---
 
 ## Features
 
-- **Multi-Source Business Intake:** Collect business name, city, website URL, Google Business Profile link, Instagram/Facebook links, quick notes/bio, optional web search, and up to 10 uploaded files (`PDF`, `JPG`, `PNG`, `WEBP`, up to 10 MB each).
-- **Live Background Source Reading:** Processes each uploaded document, photo, link, or search query via Laravel's `database` queue (`ReadSourceJob`) with 2-second live status polling on `/p/{token}/sources`.
-- **Facts-First Review (In-Place AJAX):** Confirm your business category, pick the right business listing, review extracted menu/price-list rows side-by-side with uploaded photos (auto-saving edits and highlighting <80% confidence rows), resolve mismatches via **Live Fact Debate**, edit/confirm/reject facts inline, fill or skip gaps, and inspect change history — all saving in place without jumping to the top.
-- **Deterministic Conflict Resolution & Verification:** Normalizes phone numbers (E.164 via `giggsey/libphonenumber-for-php`), emails, addresses, and URLs, and scores conflicting answers deterministically across corroboration, authority, freshness, and evidence. `FactChecker` verifies generated and edited claims against confirmed facts without using a second LLM.
-- **Structured AI Site Generation:** `SiteGenerator` builds structured JSON copy strictly from confirmed facts and confirmed menu items, omitting sections without verified facts.
-- **3-Pane Visual Editor & Theme Presets:** Toggle section visibility, preview live at Desktop (`1280px`) and Mobile (`390px`), inspect **Trust View** highlights and **Accuracy Check Report**, edit copy or run per-section AI rewrites, switch across **6 per-category site theme presets**, and optionally toggle a **Dark version of this site** (`sites.dark_mode`).
-- **Builder Dark Mode:** Light and dark theme in the builder UI (`html[data-theme="dark"]`) with an accessible sun/moon toggle, `localStorage` persistence, `prefers-color-scheme` default, and an inline `<head>` anti-flash script. Published and previewed sites stay independent on their own preset.
-- **Publishing & Light Launch Kit:** One-click publish to `/s/{slug}`, isolated approved media route (`/s/{slug}/media/{source}`), scannable white-tile QR code (with SVG download), copyable WhatsApp share message, and a printable PDF poster view (`/p/{token}/poster`).
-- **Download website (ZIP):** Export any published site as a standalone ZIP (`index.html` with inlined CSS, relative `images/`, and `README.txt`) with zero private tokens, ready to open in a browser or deploy to Netlify or GitHub Pages.
+- **Multi-Source Intake:** Collect business name, city, website URL, Google Business Profile link, Instagram/Facebook links, pasted notes, optional web search, and up to 10 uploaded files (`PDF`, `JPG`, `PNG`, `WEBP`, up to 10 MB each).
+- **Source Reading with Live Status:** Processes uploaded files, links, and search queries via Laravel's `database` queue (`ReadSourceJob`) with 2-second status polling on `/p/{token}/sources`.
+- **Blocked Social Detection & Paste Fallback:** Detects login walls or HTTP `401`/`403`/`429`/`999` blocks on Instagram and Facebook (`SocialReader`) and reveals an inline **Paste bio/details** box.
+- **Web Search with Candidate Picker:** Queries Serper or Tavily (`WebSearchClient`), extracts candidate listings (`SearchReader`), and pauses generation until you select your business listing when same-name matches appear.
+- **Conflict Resolution with Evidence & Audit History:** Normalizes phone numbers (E.164 via `giggsey/libphonenumber-for-php`), emails, addresses, and URLs, scores conflicting answers in **Live Fact Debate**, lets you pick one, keep both, or enter a custom answer in place via AJAX, and records changes in `fact_audit`.
+- **Menu Photo Confirmation:** Displays extracted menu/price-list rows side-by-side with uploaded photos, highlights low-confidence rows (`<80%`), and saves edits and confirmations in place.
+- **Facts Table with Provenance:** Stores source reference, normalized value, confidence score, status (`unverified`, `confirmed`, `user_provided`, `rejected`), and verbatim evidence quote for every extracted fact.
+- **Business Category Confirmation:** Suggests one of 8 business categories deterministically (`BusinessCategoryDetector`) and lets the owner confirm or switch it on the Review screen.
+- **Six Theme Presets for Generated Sites:** Maps categories across **Fresh Minimal**, **Industrial**, **Clinic Clean**, **Royal Classic**, **Bold Studio**, and **Playful Retail** (`config/themes.php`), switchable live in the Editor.
+- **Trust Receipts & Trust Score:** Runs deterministic PHP verification (`FactChecker`) against confirmed facts after AI generation and manual edits, showing verified highlights, unsupported-claim warnings, **I confirm this** / **Remove** actions, and an overall **Trust Score**.
+- **Visual Editor & Per-Section AI Regeneration:** Toggle section visibility, edit copy directly, or regenerate individual sections using custom owner instructions grounded strictly in confirmed facts.
+- **Desktop & Mobile Preview:** Switch live between `1280px` desktop and `390px` mobile previews in the 3-pane Editor.
+- **One-Click Publish & Isolated Media:** Publishes visible sections to `/s/{slug}` and serves only approved source images via `/s/{slug}/media/{source}`, never exposing private tokens or raw extracted text.
+- **Launch Kit:** Provides a scannable white-tile QR code (with SVG download), a copyable WhatsApp share message built from verified facts, and a printable PDF poster view (`/p/{token}/poster`).
+- **Download Website (ZIP):** Exports any published site (`StaticSiteExporter`) as a standalone ZIP containing `index.html` with inlined CSS, local `images/` files rewritten to relative paths, and `README.txt` with zero private tokens or internal IDs.
+- **Builder Dark Mode & Optional Site Dark Mode:** Persists the builder shell's Light/Dark theme (`localStorage` + `prefers-color-scheme`) independently from each published site's optional **Dark version of this site** toggle (`sites.dark_mode`).
+- **Plain-Language Error Messages:** Maps technical exceptions and provider quota errors through `FriendlyError` into readable UI messages and cooldowns while logging diagnostics server-side in `storage/logs`.
 
 ---
 
 ## Edge Cases Handled
 
-- **Same-name businesses:** `SearchReader` extracts candidate listings with source URLs from web search results; the Review screen blocks site generation (`needs_candidate_selection`) until you pick which listing belongs to your business.
-- **Conflicting values:** `ConflictDetector` groups differing values per field with deterministic evidence chips, source tooltips, and quotes. You can pick one option, keep both (primary + secondary), or enter your own answer; rejected values stay preserved in `fact_audit` change history.
-- **Blocked social pages:** When Instagram or Facebook returns HTTP 401/403/429/999 or a login wall, `SocialReader` marks the source `blocked` and reveals an inline **Paste bio/details** box instead of brittle scraping.
-- **Missing information:** Sections lacking verified facts are omitted from generated sites rather than filled with invented text, and the Review screen prompts you in **Help us fill the gaps** where you can supply answers or click **Skip**.
-- **Unreadable files:** `PdfImageReader` validates file type/size and flags blank, corrupt, or blurry uploads (`unreadable: true`) so you see a clear retry/manual-entry prompt instead of bad extractions.
-- **AI rate limits & quotas:** `GeminiClient` paces calls (`GEMINI_CALL_DELAY_SECONDS`, default `2`s), caches raw AI JSON in `sources.ai_response_json` so retries/reloads don't repeat calls, honors `RetryInfo.retryDelay` (capped at `60`s) or `[5s, 15s, 30s]` backoff on transient 429/503 responses, falls back to `GEMINI_FALLBACK_MODEL` if configured, stops retrying immediately on daily quota or `limit: 0` tool errors, and maps technical exceptions through `FriendlyError` to plain-language UI messages and retry cooldowns while keeping technical logs in `storage/logs`.
+- **Same-name businesses:** `SearchReader` extracts candidate listings with source URLs and `ReviewController` enforces `needs_candidate_selection` until you confirm which listing is yours.
+- **Conflicting values:** `ConflictDetector` groups normalized variants per field with evidence tooltips and advisory scores; every choice updates `fact_audit` without discarding history.
+- **Blocked social sites:** `SocialReader` marks blocked Instagram/Facebook profiles as `blocked` and switches cleanly to the inline bio-paste workflow.
+- **Missing information:** Sections without verified facts are omitted rather than fabricated, and the Review screen lists missing essentials in **Help us fill the gaps** (add or skip).
+- **Unreadable files:** `PdfImageReader` checks file integrity/MIME/size and flags blank, corrupt, or unreadable uploads so owners can retry or enter details manually.
+- **AI rate limits:** `GeminiClient` enforces pacing between requests (`GEMINI_CALL_DELAY_SECONDS`), caches raw model JSON in `sources.ai_response_json`, respects `RetryInfo.retryDelay` (capped at `60s`) or `[5s, 15s, 30s]` backoff on `429`/`503`, falls back to `GEMINI_FALLBACK_MODEL` if configured, and stops retrying immediately on daily quota or `limit: 0` responses.
 
 ---
 
-## Design & Themes
+## How the Golden Rule Is Enforced
 
-- **Builder UI Theme:** Uses **Bricolage Grotesque** (700/800) headings, **Nunito Sans** (400/600/700) body text, `20px` card corners, and pill action buttons across all 6 workflow steps. Supports **Light mode** (`#F5F5FF` / `#FFFFFF` / `#4338F0` / `#D7F55C`) and **Dark mode** (`#0F0E24` / `#1A1838` / `#7C73FF` / `#D7F55C`) via CSS custom properties, including high-contrast QR tiles kept dark-on-white for reliable scanning.
-- **Generated Site Theme Presets (`config/themes.php`):** Generated and published sites use their own preset selected automatically from the confirmed business category (or switched live in the Editor), unaffected by the builder's dark mode:
-  - **Fresh Minimal** (`fresh-minimal` — default, Cafe/Restaurant, Salon/Spa, Other)
-  - **Industrial** (`industrial` — Hardware/Industrial)
-  - **Clinic Clean** (`clinic-clean` — Clinic)
-  - **Royal Classic** (`royal-classic` — Jewellery/Premium)
-  - **Bold Studio** (`bold-studio` — Gym/Studio, dark by default)
-  - **Playful Retail** (`playful-retail` — Retail Shop)
-- Each preset also defines a `dark_colors` palette so owners can enable **"Dark version of this site"** (`sites.dark_mode`) from the Editor.
+1. **Provenance-tracked facts (`facts` & `fact_audit`):** `FactExtractor` stores each extracted field together with its `source_id`, verbatim `evidence` quote, `confidence`, `normalized_value`, and `source_updated_at`.
+2. **Deterministic conflict detection (`ConflictDetector`):** Uses pure PHP normalization and scoring (corroboration, authority, freshness, evidence) rather than asking an LLM to resolve its own conflicts.
+3. **Strict generation gate (`SiteGenerator`):** Queries only `Fact::usable()` (`confirmed` and `user_provided`) and `MenuItem::confirmed()`, instructing the prompt to omit any section lacking verified facts.
+4. **Post-generation & post-edit verification (`FactChecker` & Trust Score):** Extracts numerical claims, prices, dates, phone numbers, emails, URLs, ordinals, and verified wording deterministically in PHP, flags anything unbacked by confirmed facts, and updates `sites.trust_score`.
 
 ---
 
-## Architecture Overview
+## Tech Stack & Architecture
 
-| Layer | Responsibility | Key Files |
-| :--- | :--- | :--- |
-| **Intake & Sources** | Upload PDFs/images (max 10 MB), collect links/notes, dispatch database queue jobs, poll live status every 2s | `ProjectIntakeController`, `SourceController`, `ReadSourceJob`, `app/Services/SourceReader/*` |
-| **Web Search & Caching** | Query `serper` or `tavily` (`WebSearchClient`), extract facts + verbatim evidence + menu items via Gemini, cache per source in `sources.ai_response_json` | `WebSearchClient`, `GeminiClient`, `FactExtractor`, `PdfImageReader`, `WebsiteReader`, `SocialReader`, `SearchReader` |
-| **Category, Conflicts & Review** | Heuristic category suggestion (`BusinessCategoryDetector`), E.164/URL normalization & scoring (`ConflictDetector`), in-place AJAX Review updates, `fact_audit` log | `ConflictDetector`, `BusinessCategoryDetector`, `ReviewController`, `FactAudit` |
-| **AI Generation** | Single structured JSON generation from confirmed facts + confirmed menu items only; omits sections lacking data; retries once on invalid JSON | `SiteGenerator`, `GenerateSiteJob`, `GenerationController` |
-| **Trust Receipts & Visual Editor** | Deterministic PHP `FactChecker` flags unsupported claims; 3-pane editor with section visibility, desktop/mobile preview, theme presets, site dark switch, per-section rewrite, `I confirm this` / `Remove`, `Facts Used` | `FactChecker`, `EditorController`, `resources/views/projects/editor.blade.php` |
-| **Publishing & Launch Kit** | Public site at `/s/{slug}`, isolated public media route, QR code SVG (`simple-qrcode`), copyable WhatsApp share text, Print-to-PDF launch poster, friendly error mapper | `PublishController`, `LaunchKit`, `FriendlyError`, `resources/views/sites/show.blade.php`, `published.blade.php`, `poster.blade.php` |
+- **Backend:** PHP 8.3+, Laravel 11, MySQL 8+ (database queue, cache, sessions), `giggsey/libphonenumber-for-php`, `simplesoftwareio/simple-qrcode`
+- **Frontend:** Blade templates, Tailwind CSS, Alpine.js, Vite (with `@rollup/wasm-node` override in `package.json`)
+- **AI & Search:** Google Gemini REST API (`GeminiClient`), optional Serper or Tavily REST API (`WebSearchClient`)
+
+Key folders and services:
+
+| Path | Purpose |
+| :--- | :--- |
+| `app/Http/Controllers/` | `ProjectIntakeController`, `SourceController`, `ReviewController`, `GenerationController`, `EditorController`, `PublishController` |
+| `app/Http/Requests/` | `StoreProjectRequest` (URL normalization, 10-file / 10 MB upload rules) |
+| `app/Jobs/` | `ReadSourceJob`, `GenerateSiteJob` (background database queue workers) |
+| `app/Models/` | `Project`, `Source`, `Fact`, `Candidate`, `MenuItem`, `Site`, `Section`, `FactAudit` |
+| `app/Services/` | `GeminiClient`, `WebSearchClient`, `FactExtractor`, `ConflictDetector`, `BusinessCategoryDetector`, `SiteGenerator`, `FactChecker`, `LaunchKit`, `StaticSiteExporter` |
+| `app/Services/SourceReader/` | `PdfImageReader`, `WebsiteReader`, `SocialReader`, `SearchReader`, `SourcePayloadFormatter` |
+| `app/Support/` | `AppUrl` (defensive `APP_URL` sanitizer), `FriendlyError` (user-facing error mapper) |
+| `config/` | `themes.php` (6 presets + dark palettes), `database.php`, `services.php`, `app.php`, `filesystems.php` |
+| `database/migrations/` | 14 migrations covering Laravel system tables and all domain tables |
+| `resources/views/` | Builder steps (`projects/*`), public site (`sites/show.blade.php`), reusable Blade components |
+| `scripts/` | `pre-commit-secret-check.sh` |
 
 ---
 
-## Requirements
+## Requirements & Local Setup
 
-- PHP **8.2+** (tested on PHP 8.3 with `curl`, `fileinfo`, `gd`, `intl`, `mbstring`, `openssl`, `pdo_mysql`, `zip`)
-- Composer **2.x**
-- MySQL **8.0+**
-- Node.js **20+** & npm
-- A Google **Gemini API key**
-- Optional: a **Serper** or **Tavily** API key for web search
+**Prerequisites:** PHP `^8.3` (with `curl`, `fileinfo`, `gd`, `intl`, `mbstring`, `openssl`, `pdo_mysql`, `zip`), Composer 2.x, MySQL 8.0+, Node.js 20+ & npm, a Gemini API key, and optionally a Serper or Tavily API key.
 
----
-
-## Local Setup
-
-1. **Install PHP & JS dependencies**
+1. **Clone the repository**
    ```bash
-   composer install --no-security-blocking
+   git clone https://github.com/shuklashweta19/ai-website-builder.git
+   cd ai-website-builder
+   ```
+
+2. **Install PHP and Node dependencies**
+   ```bash
+   composer install
    npm install
    ```
-   *(Note: `--no-security-blocking` allows Composer 2.11+ to install `laravel/framework:^11.0` cleanly. Windows builds also include a `@rollup/wasm-node` override in `package.json` so Vite builds cleanly under Windows Application Control.)*
 
-2. **Configure environment**
+3. **Create `.env` and generate the application key**
    ```bash
    cp .env.example .env
    php artisan key:generate
    ```
-   Edit `.env` and set your MySQL credentials and API keys (see **Environment variables** below). Always set `APP_URL` to your active local or deployed domain so `/s/{slug}` links, QR codes, and WhatsApp share text use the right URL.
 
-3. **Create the MySQL database & run migrations**
+4. **Create the MySQL database and configure `.env`**
    ```sql
    CREATE DATABASE ai_website_builder CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
    ```
+   Set `DB_CONNECTION=mysql`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, `GEMINI_API_KEY`, and optionally `SEARCH_PROVIDER` / `SEARCH_API_KEY` in `.env`.
+
+5. **Run migrations and build frontend assets**
    ```bash
    php artisan migrate
-   ```
-
-4. **Verify Gemini connectivity (optional)**
-   ```bash
-   php artisan gemini:test
-   ```
-
-5. **Build frontend assets**
-   ```bash
    npm run build
    ```
 
-6. **Run the application & database queue worker (two terminals)**
+6. **Start the web server and queue worker (two terminals)**
    ```bash
+   # Terminal 1
    php artisan serve
-   ```
-   ```bash
+
+   # Terminal 2
    php artisan queue:work --sleep=1 --tries=2
    ```
-   Open [http://127.0.0.1:8000](http://127.0.0.1:8000).
+   Open http://127.0.0.1:8000.
 
 ---
 
-## How to Get a Gemini API Key
+## Environment Variables
 
-1. Sign in to [Google AI Studio](https://aistudio.google.com/).
-2. Click **Create API key** and copy the key.
-3. Paste it into `.env` as `GEMINI_API_KEY` (never commit `.env`).
-4. Run `php artisan config:clear` and restart `php artisan queue:work` if the worker was already running.
+**No secrets or real credentials are stored in this repository.** Copy `.env.example` for local development or configure these names in Railway Variables:
 
----
-
-## How to Get a Web Search Key
-
-Web search uses `WebSearchClient` (`serper` or `tavily`) to look up public business listings before Gemini parses the returned snippets.
-
-1. Sign up at [serper.dev](https://serper.dev/) (or [tavily.com](https://tavily.com/)) and create an API key.
-2. In your local `.env`, set `SEARCH_PROVIDER` to `serper` (or `tavily`) and set `SEARCH_API_KEY` to your key.
-3. Run `php artisan config:clear` and restart `php artisan queue:work`.
-
-**What happens if it is missing:** If `SEARCH_PROVIDER` or `SEARCH_API_KEY` is empty (and `GEMINI_GROUNDING_FALLBACK` remains `false`), `SearchReader` safely skips the online search, marks the search source `ok` (`"We skipped the online search this time. Adding your website or Google Maps link helps us find more."`), and continues processing your uploaded files, links, and pasted notes without failing the project.
+| Variable | Purpose | Where to Get It |
+| :--- | :--- | :--- |
+| `APP_NAME`, `APP_ENV`, `APP_DEBUG` | App title, environment (`local`/`production`), debug toggle | Set locally or in Railway |
+| `APP_KEY` | Laravel encryption key | Generated via `php artisan key:generate` |
+| `APP_URL` | Base URL for `/s/{slug}`, QR codes, and WhatsApp links | `http://127.0.0.1:8000` locally or your Railway public URL |
+| `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, `DB_URL` | MySQL connection settings (also supports `MYSQL_*` / `DATABASE_URL` fallbacks) | Local MySQL or Railway MySQL service |
+| `QUEUE_CONNECTION`, `SESSION_DRIVER`, `CACHE_STORE`, `FILESYSTEM_DISK` | Use `database` for queue/sessions/cache and `local` for uploads | Configured in `.env.example` / Railway |
+| `GEMINI_API_KEY` | Authenticates Gemini API requests | [Google AI Studio](https://aistudio.google.com/) |
+| `GEMINI_MODEL`, `GEMINI_FALLBACK_MODEL`, `GEMINI_BASE_URL`, `GEMINI_CALL_DELAY_SECONDS`, `GEMINI_GROUNDING_FALLBACK` | Model selection, pacing delay, fallback model, grounding toggle | Optional overrides (defaults in `config/services.php`) |
+| `SEARCH_PROVIDER`, `SEARCH_API_KEY` | Optional web search (`serper` or `tavily`) | [serper.dev](https://serper.dev/) or [tavily.com](https://tavily.com/) |
 
 ---
 
-## Pre-Commit Secret Protection
+## Deployment on Railway
 
-Because `.git/hooks/` is not cloned with the repository, enable the included secret-scanning pre-commit hook after cloning:
+The repository deploys to Railway as a **single app service** using [railway.json](railway.json), a multi-stage [Dockerfile](Dockerfile), and [start.sh](start.sh) (it does **not** use Nixpacks or Railpack; `Procfile` also points to `bash start.sh`):
 
-```bash
-cp scripts/pre-commit-secret-check.sh .git/hooks/pre-commit && chmod +x .git/hooks/pre-commit
-```
+- **Build stage (`Dockerfile`):**
+  - Stage 1 (`node:20-bookworm-slim`) runs `npm ci --include=dev --no-audit --no-fund && npm run build`.
+  - Stage 2 (`php:8.3-cli`) installs `gd` (with FreeType, JPEG, WebP), `intl`, `pdo_mysql`, and `zip` alongside built-in `curl`, `fileinfo`, `mbstring`, and `openssl`, installs production Composer dependencies (`--no-dev`), copies `public/build`, and runs `CMD ["bash", "start.sh"]`.
+- **Runtime (`start.sh`):**
+  - Ensures `storage/app/projects` and `storage/app/public` exist.
+  - Runs `php artisan migrate --force` (with up to 10 retries, 3s apart, for MySQL startup readiness).
+  - Links storage (`storage:link`) and caches config, routes, and views.
+  - Starts `php artisan queue:work --sleep=3 --tries=2 --max-time=3600` in a background restart loop inside the **same container**.
+  - Starts `php -S 0.0.0.0:${PORT:-8000}` serving `public/`.
 
-This blocks staging `.env` files (other than `.env.example`) as well as known API key prefixes (`AIza...`, `tvly-...`, `sk-...`, `ghp_...`) or non-empty secret assignments outside `.env.example`.
-
----
-
-## Environment variables
-
-All secrets and credentials are configured locally in your untracked `.env` file or in your hosting dashboard (**Railway** or **Render**), never in this repository. Copy `.env.example` as a template and provide values for the variables below:
-
-- **Application:** `APP_NAME`, `APP_ENV`, `APP_KEY`, `APP_DEBUG`, `APP_TIMEZONE`, `APP_URL`, `APP_LOCALE`, `APP_FALLBACK_LOCALE`, `APP_FAKER_LOCALE`, `APP_MAINTENANCE_DRIVER`, `APP_MAINTENANCE_STORE`, `BCRYPT_ROUNDS`, `VITE_APP_NAME`
-- **Logging, Cache, Session & Queue:** `LOG_CHANNEL`, `LOG_STACK`, `LOG_DEPRECATIONS_CHANNEL`, `LOG_LEVEL`, `BROADCAST_CONNECTION`, `FILESYSTEM_DISK`, `QUEUE_CONNECTION`, `CACHE_STORE`, `CACHE_PREFIX`, `SESSION_DRIVER`, `SESSION_LIFETIME`, `SESSION_ENCRYPT`, `SESSION_PATH`, `SESSION_DOMAIN`
-- **Database (MySQL):** `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`
-- **Google Gemini AI:** `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_FALLBACK_MODEL`, `GEMINI_BASE_URL`, `GEMINI_CALL_DELAY_SECONDS`, `GEMINI_GROUNDING_FALLBACK`
-- **Web Search (`serper` or `tavily`):** `SEARCH_PROVIDER`, `SEARCH_API_KEY`
-- **Optional Mail / Redis / Memcached / S3:** `MAIL_MAILER`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_ENCRYPTION`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`, `REDIS_CLIENT`, `REDIS_HOST`, `REDIS_PASSWORD`, `REDIS_PORT`, `MEMCACHED_HOST`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION`, `AWS_BUCKET`, `AWS_USE_PATH_STYLE_ENDPOINT`
+**Railway setup steps:**
+1. Create a Railway project from this GitHub repository and add a managed **MySQL** service.
+2. On the Laravel app service, add/reference the MySQL connection variables (`DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, or `DB_URL` / Railway's `MYSQL_*` variables).
+3. Set `APP_ENV`, `APP_DEBUG`, `APP_KEY`, `APP_URL`, `QUEUE_CONNECTION=database`, `SESSION_DRIVER=database`, `CACHE_STORE=database`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `SEARCH_PROVIDER`, and `SEARCH_API_KEY`.
+4. Generate a public domain under **Networking** (targeting `8000` or your configured `PORT`).
+5. *(Recommended)* Attach a persistent **Railway Volume** mounted at `/app/storage/app` so uploaded PDFs and images in `storage/app/projects` survive redeploys.
 
 ---
 
@@ -166,36 +174,35 @@ All secrets and credentials are configured locally in your untracked `.env` file
 php artisan test
 ```
 
-All tests use `DatabaseTransactions` against the configured database and fake external HTTP calls with `Http::fake()` and `GuzzleHttp\Handler\MockHandler`.
+Latest verified suite run: **52 passed (602 assertions)**. Tests use database transactions against MySQL and fake external HTTP requests via `Http::fake()` and `GuzzleHttp\Handler\MockHandler`.
 
 ---
 
-## Deployment Guide (Railway — Single App Service)
+## Secret Protection
 
-1. Provision a managed **MySQL** service in your Railway project.
-2. Attach a persistent **Railway Volume** mounted at `/app/storage/app` so uploaded PDFs and photos in `storage/app/projects` persist across redeploys.
-3. Configure environment variables in the Railway service dashboard (never in Git):
-   - **App:** `APP_NAME`, `APP_ENV`, `APP_KEY` (from `php artisan key:generate --show`), `APP_DEBUG` (`false`), `APP_URL` (`https://your-app-domain`), `SESSION_SECURE_COOKIE` (`true`), `LOG_LEVEL` (`info`)
-   - **Database & Drivers:** `DB_CONNECTION` (`mysql`), `DB_URL` (or `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`), `QUEUE_CONNECTION` (`database`), `SESSION_DRIVER` (`database`), `CACHE_STORE` (`database`)
-   - **AI & Search:** `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_FALLBACK_MODEL`, `GEMINI_CALL_DELAY_SECONDS`, `GEMINI_GROUNDING_FALLBACK`, `SEARCH_PROVIDER`, `SEARCH_API_KEY`
-4. **Build (`railway.json`, `.node-version`, `composer.json`, `package.json`):** Railpack reads `.node-version` (`20`), `package.json` (`engines.node >=20`), and `composer.json` (`php ^8.2` + `ext-*`), then runs:
-   ```bash
-   composer install --no-dev --optimize-autoloader --no-interaction --no-security-blocking && npm ci --include=dev --no-audit --no-fund && npm run build
-   ```
-5. **Startup (`railway.json` / `Procfile` → `start.sh`):** Runs `php artisan migrate --force`, `php artisan storage:link`, caches config/routes/views, starts `php artisan queue:work --sleep=3 --tries=2 --max-time=3600` in a restart loop, and serves the app via `php artisan serve --host=0.0.0.0 --port=$PORT` (forcing `https` URLs in `AppServiceProvider` when `APP_ENV=production`).
+Install the included pre-commit hook after cloning (`.git/hooks/` is not tracked by Git):
 
----
+```bash
+cp scripts/pre-commit-secret-check.sh .git/hooks/pre-commit && chmod +x .git/hooks/pre-commit
+```
 
-## Demo and live links
-
-- **Demo video:** [add link]
-- **Live app:** [add link or "not deployed, run locally"]
+The hook blocks staging `.env` / `.env.*` files (except `.env.example`), real `APP_KEY=base64:...` values, known provider key prefixes (`AIza...`, `tvly-...`, `sk-...`, `ghp_...`), and non-placeholder `*_API_KEY` or `DB_PASSWORD` assignments.
 
 ---
 
 ## Known Limitations
 
-- **Queue worker required:** Asynchronous source reading and site generation require a running `php artisan queue:work` process (unless `QUEUE_CONNECTION=sync` is used for single-process local testing).
-- **Free-tier Gemini & search quotas:** Free-tier `GEMINI_API_KEY` and `SEARCH_API_KEY` accounts have strict per-minute and daily rate limits; burst runs may trigger wait cooldowns or require switching models/retrying once quota resets.
-- **No user authentication:** Projects are accessed via random 32-character `/p/{token}` links without owner accounts, passwords, or multi-user permissions.
-- **Social pages are not scraped:** `SocialReader` does not bypass Instagram or Facebook anti-bot/login walls; blocked profiles require pasting your bio/details manually via the inline fallback.
+- **Free-tier AI & search limits:** Gemini and Serper/Tavily free tiers impose strict per-minute and daily request limits.
+- **No user authentication:** Workspaces are accessed via random 32-character `/p/{token}` links without owner accounts or passwords.
+- **Social pages are not scraped:** `SocialReader` does not bypass Instagram or Facebook login walls or anti-bot blocks; blocked pages use the inline paste fallback.
+- **Ephemeral filesystem without a volume:** Uploaded PDFs and photos require mounting a persistent Railway Volume at `/app/storage/app` to survive redeploys.
+- **Shared quota on public demo:** A publicly deployed instance of the builder uses the host's `GEMINI_API_KEY` and `SEARCH_API_KEY` quota.
+
+---
+
+## What's Next
+
+- Browser Web Speech API voice note input (`hi-IN`, `mr-IN`, `en-IN`) feeding the existing text extraction pipeline
+- Section drag-and-drop reordering in the visual editor
+- Optional owner authentication and custom domain mapping for published sites
+- Scheduled source re-checks and a facts-only "Ask this business" chat widget

@@ -42,6 +42,11 @@
 11. **Standalone Static ZIP Export (`StaticSiteExporter`)**
     - Owners can click **Download website (ZIP)** on the Published screen to stream a self-contained ZIP (`index.html` with compiled CSS inlined, approved images in `images/` with relative paths, `README.txt`, and no project tokens or private data) so the site can be opened offline or hosted anywhere (e.g., Netlify or GitHub Pages). Because verified facts and contact details are baked into static HTML at export time, any later edits in the builder require generating a fresh ZIP export.
 
+12. **Single-Service Railway Deployment (`Dockerfile` + `start.sh`)**
+    - Uses a multi-stage [Dockerfile](Dockerfile) (`node:20-bookworm-slim` for Vite asset compilation + `php:8.3-cli` with `gd`, `intl`, `pdo_mysql`, `zip`, `curl`, `fileinfo`, `mbstring`, and `openssl`) declared in [railway.json](railway.json) (`"builder": "DOCKERFILE"`) rather than Railpack or Nixpacks, avoiding Node `mise install` out-of-memory failures (`exit 137`) while pinning PHP 8.3 and required extensions.
+    - Runs both the web server and the database queue worker inside **one Railway app container** via [start.sh](start.sh): retries `php artisan migrate --force` for MySQL cold-start readiness, links storage, caches config/routes/views, runs `php artisan queue:work` in a background restart loop, and executes `php -S 0.0.0.0:${PORT:-8000}` serving `public/`.
+    - [AppUrl](app/Support/AppUrl.php) sanitizes `APP_URL` safely for `config:cache`, [config/database.php](config/database.php) falls back to Railway's `MYSQL_*` / `DATABASE_URL` environment variables when `DB_*` are unset, [AppServiceProvider](app/Providers/AppServiceProvider.php) forces `https` in production, and mounting a persistent Railway Volume at `/app/storage/app` preserves uploaded PDFs and images across redeploys.
+
 ---
 
 ## What Was Reduced or Cut
@@ -58,7 +63,8 @@
 ## Known Limitations & What Is Next
 
 - **Queue worker requirement:** Asynchronous source reading and site generation require `php artisan queue:work` (or `QUEUE_CONNECTION=sync` for single-process testing).
-- **Gemini & Search API dependencies:** Live extraction and generation require a valid `GEMINI_API_KEY` in `.env`, and live web search requires `SEARCH_PROVIDER` + `SEARCH_API_KEY` (free-tier keys may hit HTTP 429 per-minute or daily quota limits).
+- **Gemini & Search API dependencies:** Live extraction and generation require a valid `GEMINI_API_KEY` in `.env` (or hosting environment variables), and live web search requires `SEARCH_PROVIDER` + `SEARCH_API_KEY` (free-tier keys may hit HTTP 429 per-minute or daily quota limits; a public builder instance shares the host's quota).
+- **Persistent upload storage:** Uploaded PDFs and photos require mounting a persistent Railway Volume at `/app/storage/app` so source files and public media survive redeploys.
 - **Windows Vite Rollup build:** `package.json` includes an override to `@rollup/wasm-node` so `vite build` succeeds cleanly on Windows machines with Application Control policies blocking unsigned native `.node` binaries.
 - **Next enhancements:**
   - Browser Web Speech API mic button (`hi-IN`, `mr-IN`, `en-IN`) feeding the existing pasted-text extraction pipeline.
