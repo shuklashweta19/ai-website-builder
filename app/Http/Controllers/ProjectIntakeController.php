@@ -7,6 +7,7 @@ use App\Jobs\ReadSourceJob;
 use App\Models\Project;
 use App\Models\Source;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
@@ -24,6 +25,7 @@ class ProjectIntakeController extends Controller
 
         $project = DB::transaction(function () use ($request, $validated): Project {
             $project = Project::create([
+                'user_id' => Auth::check() ? Auth::id() : null,
                 'business_name' => $validated['business_name'],
                 'city' => $validated['city'] ?? null,
                 'status' => 'reading',

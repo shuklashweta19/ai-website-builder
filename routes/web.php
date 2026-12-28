@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EditorController;
 use App\Http\Controllers\GenerationController;
 use App\Http\Controllers\ProjectIntakeController;
@@ -52,3 +54,15 @@ Route::get('/p/{token}/poster', [PublishController::class, 'poster'])->name('pro
 
 Route::get('/s/{slug}', [PublishController::class, 'showPublic'])->name('sites.show');
 Route::get('/s/{slug}/media/{source}', [PublishController::class, 'publicMedia'])->name('sites.media');
+
+Route::middleware('guest')->group(function () {
+    Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
+    Route::post('/register', [AuthController::class, 'register'])->name('register.store');
+    Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
+    Route::post('/login', [AuthController::class, 'login'])->name('login.store');
+});
+
+Route::middleware('auth')->group(function () {
+    Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+});

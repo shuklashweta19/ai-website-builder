@@ -4,6 +4,7 @@
     'project' => null,
     'fullWidth' => false,
     'decor' => false,
+    'showStepper' => true,
 ])
 
 <!DOCTYPE html>
@@ -71,8 +72,8 @@
                 </div>
             </a>
 
-            <div class="flex items-center gap-2.5">
-                <span class="badge-ready shadow-sm">
+            <div class="flex flex-wrap items-center justify-end gap-2 sm:gap-2.5">
+                <span class="badge-ready hidden shadow-sm sm:inline-flex">
                     <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                         <path fill-rule="evenodd" d="M16.704 4.153a.75.75 0 01.143 1.052l-8 10.5a.75.75 0 01-1.127.075l-4.5-4.5a.75.75 0 011.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 011.05-.143z" clip-rule="evenodd" />
                     </svg>
@@ -126,19 +127,117 @@
                         <path d="m19.07 4.93-1.41 1.41" />
                     </svg>
                 </button>
+
+                @guest
+                    <nav aria-label="Account" class="flex items-center gap-1.5 sm:gap-2">
+                        <a
+                            href="{{ route('login') }}"
+                            class="btn-quiet min-h-[38px] whitespace-nowrap px-3 py-1.5 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
+                        >
+                            Log in
+                        </a>
+                        <a
+                            href="{{ route('register') }}"
+                            class="btn-primary !min-h-[38px] whitespace-nowrap !px-4 !py-1.5 !text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
+                        >
+                            Register
+                        </a>
+                    </nav>
+                @endguest
+
+                @auth
+                    @php
+                        $headerUser = auth()->user();
+                        $headerInitials = collect(preg_split('/\s+/', trim((string) $headerUser->name)))
+                            ->filter()
+                            ->take(2)
+                            ->map(fn ($part) => mb_strtoupper(mb_substr($part, 0, 1)))
+                            ->implode('') ?: 'U';
+                    @endphp
+                    <nav aria-label="Account" class="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2">
+                        <a
+                            href="{{ route('dashboard') }}"
+                            class="btn-quiet min-h-[38px] whitespace-nowrap px-3 py-1.5 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
+                        >
+                            Dashboard
+                        </a>
+                        <span class="builder-surface-2 inline-flex items-center gap-2 rounded-full border py-1 pl-1 pr-3" title="{{ $headerUser->name }}">
+                            <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--highlight)] font-['Bricolage_Grotesque'] text-xs font-extrabold text-[var(--highlight-text)]" aria-hidden="true">
+                                {{ $headerInitials }}
+                            </span>
+                            <span class="max-w-[110px] truncate text-[13px] font-semibold text-[var(--text)]">{{ $headerUser->name }}</span>
+                        </span>
+                        <form method="POST" action="{{ route('logout') }}" class="inline">
+                            @csrf
+                            <button
+                                type="submit"
+                                class="btn-secondary !min-h-[38px] whitespace-nowrap !px-3.5 !py-1.5 !text-[13px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
+                            >
+                                Log out
+                            </button>
+                        </form>
+                    </nav>
+                @endauth
             </div>
         </div>
 
-        <x-layout.stepper :current="$step" :project="$project" />
+        @if ($showStepper)
+            <x-layout.stepper :current="$step" :project="$project" />
+        @endif
     </header>
 
     <main class="relative z-10 step-enter {{ $fullWidth ? 'w-full px-4 py-6 lg:px-6' : 'mx-auto w-full max-w-[1200px] px-4 py-7 lg:px-6 lg:py-9' }}">
         @if (session('status'))
-            <div role="status" class="builder-alert-success mb-6 flex items-center gap-2.5 rounded-[20px] px-5 py-3.5 text-sm font-semibold">
-                <svg class="h-4 w-4 shrink-0 text-[var(--primary-text)]" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                    <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.857-9.809a.75.75 0 00-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 10-1.06 1.061l2.5 2.5a.75.75 0 001.137-.089l4-5.5z" clip-rule="evenodd" />
-                </svg>
-                <span>{{ session('status') }}</span>
+            <div
+                x-data="{ open: true }"
+                x-show="open"
+                role="status"
+                aria-live="polite"
+                class="builder-alert-success mb-6 flex items-center justify-between gap-3 rounded-[20px] px-5 py-3.5 text-sm font-semibold"
+            >
+                <div class="flex items-center gap-2.5">
+                    <svg class="h-4 w-4 shrink-0 text-[var(--primary-text)]" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                        <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.857-9.809a.75.75 0 00-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 10-1.06 1.061l2.5 2.5a.75.75 0 001.137-.089l4-5.5z" clip-rule="evenodd" />
+                    </svg>
+                    <span>{{ session('status') }}</span>
+                </div>
+                <button
+                    type="button"
+                    @click="open = false"
+                    aria-label="Dismiss message"
+                    class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition hover:bg-black/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
+                >
+                    <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                        <path d="M6.28 5.22a.75.75 0 00-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 101.06 1.06L10 11.06l3.72 3.72a.75.75 0 101.06-1.06L11.06 10l3.72-3.72a.75.75 0 00-1.06-1.06L10 8.94 6.28 5.22z" />
+                    </svg>
+                </button>
+            </div>
+        @endif
+
+        @if (session('error'))
+            <div
+                x-data="{ open: true }"
+                x-show="open"
+                role="alert"
+                aria-live="assertive"
+                class="builder-alert-danger mb-6 flex items-center justify-between gap-3 rounded-[20px] px-5 py-3.5 text-sm font-semibold"
+            >
+                <div class="flex items-center gap-2.5">
+                    <svg class="h-4 w-4 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                        <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-8-5a.75.75 0 01.75.75v4.5a.75.75 0 01-1.5 0v-4.5A.75.75 0 0110 5zm0 10a1 1 0 100-2 1 1 0 000 2z" clip-rule="evenodd" />
+                    </svg>
+                    <span>{{ session('error') }}</span>
+                </div>
+                <button
+                    type="button"
+                    @click="open = false"
+                    aria-label="Dismiss error"
+                    class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition hover:bg-black/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--danger)]"
+                >
+                    <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                        <path d="M6.28 5.22a.75.75 0 00-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 101.06 1.06L10 11.06l3.72 3.72a.75.75 0 101.06-1.06L11.06 10l3.72-3.72a.75.75 0 00-1.06-1.06L10 8.94 6.28 5.22z" />
+                    </svg>
+                </button>
             </div>
         @endif
 
